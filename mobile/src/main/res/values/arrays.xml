@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="enc_method_entry">
+        <item>none</item>
+    </string-array>
+
+    <string-array name="enc_method_value">
+        <item>none</item>
+    </string-array>
+
+    <string-array name="protocol_entry">
+        <item>auth_chain_d</item>
+        <item>auth_chain_e</item>
+        <item>auth_chain_f</item>
+        <item>auth_akarin_rand</item>
+        <item>auth_akarin_spec_a</item>
+        <item>auth_akarin_spec_a_v2</item>
+        <item>auth_akarin_spec_time_v2</item>
+    </string-array>
+
+    <string-array name="protocol_value">
+        <item>auth_chain_d</item>
+        <item>auth_chain_e</item>
+        <item>auth_chain_f</item>
+        <item>auth_akarin_rand</item>
+        <item>auth_akarin_spec_a</item>
+        <item>auth_akarin_spec_a_v2</item>
+        <item>auth_akarin_spec_time_v2</item>
+    </string-array>
+
+    <string-array name="obfs_entry">
+        <item>tls1.2_ticket_auth</item>
+        <item>tls1.2_ticket_fastauth</item>
+    </string-array>
+
+    <string-array name="obfs_value">
+        <item>tls1.2_ticket_auth</item>
+        <item>tls1.2_ticket_fastauth</item>
+    </string-array>
+
+    <string-array name="route_value">
+        <item>all_proxy</item>
+        <item>bypass_private</item>
+        <item>bypass_cn</item>
+        <item>gfwlist</item>
+        <item>custom</item>
+    </string-array>
+</resources>

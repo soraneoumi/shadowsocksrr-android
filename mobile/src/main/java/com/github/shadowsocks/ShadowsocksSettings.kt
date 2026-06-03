@@ -1,0 +1,313 @@
+package com.github.shadowsocks
+
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.Toast
+import androidx.preference.Preference
+import androidx.preference.PreferenceFragmentCompat
+import androidx.preference.SwitchPreferenceCompat
+import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
+import com.github.shadowsocks.core.data.entity.ProfileEntity
+import com.github.shadowsocks.preferences.DropDownPreference
+import com.github.shadowsocks.preferences.NumberPickerPreference
+import com.github.shadowsocks.preferences.PasswordEditTextPreference
+import com.github.shadowsocks.preferences.SummaryEditTextPreference
+
+class ShadowsocksSettings : PreferenceFragmentCompat() {
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        setPreferencesFromResource(R.xml.pref_all, rootKey)
+        syncListEntries()
+        bindProfile(AppServices.profileRepository.currentProfile.value)
+        bindAppSettings(AppServices.appSettingsStore.state.value)
+        installListeners()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        bindProfile(AppServices.profileRepository.currentProfile.value)
+        bindAppSettings(AppServices.appSettingsStore.state.value)
+    }
+
+    private fun syncListEntries() {
+        findPreference<DropDownPreference>("encMethod")?.apply {
+            entries = SupportedOptions.methods.toTypedArray()
+            entryValues = SupportedOptions.methods.toTypedArray()
+        }
+        findPreference<DropDownPreference>("protocol")?.apply {
+            entries = SupportedOptions.protocols.toTypedArray()
+            entryValues = SupportedOptions.protocols.toTypedArray()
+        }
+        findPreference<DropDownPreference>("obfs")?.apply {
+            entries = SupportedOptions.obfs.toTypedArray()
+            entryValues = SupportedOptions.obfs.toTypedArray()
+        }
+        findPreference<DropDownPreference>("route")?.apply {
+            entries = resources.getStringArray(R.array.route_entry)
+            entryValues = SupportedOptions.routes.toTypedArray()
+        }
+    }
+
+    private fun bindProfile(profile: ProfileEntity) {
+        findPreference<SummaryEditTextPreference>("groupName")?.apply {
+            text = profile.urlGroup
+        }
+        findPreference<SummaryEditTextPreference>("profileName")?.apply {
+            text = profile.name
+        }
+        findPreference<SummaryEditTextPreference>("proxy")?.apply {
+            text = profile.host
+        }
+        findPreference<NumberPickerPreference>("remotePortNum")?.apply {
+            text = profile.remotePort.toString()
+        }
+        findPreference<NumberPickerPreference>("localPortNum")?.apply {
+            text = profile.localPort.toString()
+        }
+        findPreference<PasswordEditTextPreference>("sitekey")?.apply {
+            text = profile.password
+        }
+        findPreference<DropDownPreference>("encMethod")?.apply {
+            value = profile.method
+            summary = profile.method
+        }
+        findPreference<DropDownPreference>("protocol")?.apply {
+            value = profile.protocol
+            summary = profile.protocol
+        }
+        findPreference<SummaryEditTextPreference>("protocol_param")?.apply {
+            text = profile.protocolParam
+        }
+        findPreference<DropDownPreference>("obfs")?.apply {
+            value = profile.obfs
+            summary = profile.obfs
+        }
+        findPreference<SummaryEditTextPreference>("obfs_param")?.apply {
+            text = profile.obfsParam
+        }
+        findPreference<DropDownPreference>("route")?.apply {
+            value = profile.route
+            summary = profile.route
+        }
+        findPreference<SwitchPreferenceCompat>("isIpv6")?.isChecked = profile.ipv6
+        findPreference<SwitchPreferenceCompat>("isProxyApps")?.isChecked = profile.proxyApps
+        findPreference<SwitchPreferenceCompat>("isUdpDns")?.isChecked = profile.udpdns
+        findPreference<SwitchPreferenceCompat>("isUdpDns")?.isEnabled = false
+        findPreference<SummaryEditTextPreference>("china_dns")?.apply {
+            text = profile.chinaDns
+        }
+        findPreference<SummaryEditTextPreference>("dns")?.apply {
+            text = profile.dns
+        }
+    }
+
+    private fun bindAppSettings(settings: AppSettings) {
+        findPreference<SwitchPreferenceCompat>("isAutoConnect")?.isChecked = settings.autoConnect
+        findPreference<SummaryEditTextPreference>("acl_file_url")?.apply {
+            text = settings.customAclUrl
+        }
+        findPreference<SummaryEditTextPreference>("gfwlist_url")?.apply {
+            text = settings.gfwListUrl
+        }
+        findPreference<SummaryEditTextPreference>("china_ipv4_route_url")?.apply {
+            text = settings.chinaIpv4RouteUrl
+        }
+        findPreference<SummaryEditTextPreference>("china_ipv6_route_url")?.apply {
+            text = settings.chinaIpv6RouteUrl
+        }
+    }
+
+    private fun installListeners() {
+        findPreference<Preference>("about")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), AboutActivity::class.java))
+            true
+        }
+        findPreference<Preference>("logcat")?.setOnPreferenceClickListener {
+            startActivity(Intent(requireContext(), LogcatActivity::class.java))
+            true
+        }
+        findPreference<Preference>("ignore_battery_optimization")?.setOnPreferenceClickListener {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            true
+        }
+        findPreference<Preference>("recovery")?.setOnPreferenceClickListener {
+            AppServices.profileRepository.updateCurrentProfile {
+                it.copy(
+                    host = "",
+                    remotePort = 8388,
+                    localPort = 1080,
+                    password = "",
+                    method = "none",
+                    protocol = "auth_chain_d",
+                    protocolParam = "",
+                    obfs = "tls1.2_ticket_auth",
+                    obfsParam = "",
+                    dns = "8.8.8.8:53",
+                    chinaDns = "223.5.5.5:53",
+                    ipv6 = false,
+                    udpdns = true,
+                    proxyApps = false,
+                    bypass = false,
+                    individual = "",
+                    route = "all_proxy",
+                    urlGroup = "",
+                )
+            }
+            bindProfile(AppServices.profileRepository.currentProfile.value)
+            true
+        }
+        findPreference<Preference>("frontproxy")?.setOnPreferenceClickListener {
+            false
+        }
+        findPreference<Preference>("frontproxy")?.isEnabled = false
+        findPreference<SummaryEditTextPreference>("groupName")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(urlGroup = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("profileName")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(name = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("proxy")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(host = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<NumberPickerPreference>("remotePortNum")?.setOnPreferenceChangeListener { preference, newValue ->
+            if (!(preference as NumberPickerPreference).isValidNumber(newValue?.toString())) {
+                Toast.makeText(requireContext(), "Remote port must be within 1..65535.", Toast.LENGTH_SHORT).show()
+                return@setOnPreferenceChangeListener false
+            }
+            val value = newValue?.toString()?.toIntOrNull() ?: return@setOnPreferenceChangeListener false
+            AppServices.profileRepository.updateCurrentProfile { it.copy(remotePort = value) }
+            preference.text = value.toString()
+            true
+        }
+        findPreference<NumberPickerPreference>("localPortNum")?.setOnPreferenceChangeListener { preference, newValue ->
+            if (!(preference as NumberPickerPreference).isValidNumber(newValue?.toString())) {
+                Toast.makeText(
+                    requireContext(),
+                    "Local port must be within 1025..${ProfileCompatibilityValidator.MAX_LOCAL_PORT}.",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return@setOnPreferenceChangeListener false
+            }
+            val value = newValue?.toString()?.toIntOrNull() ?: return@setOnPreferenceChangeListener false
+            AppServices.profileRepository.updateCurrentProfile { it.copy(localPort = value) }
+            preference.text = value.toString()
+            true
+        }
+        findPreference<PasswordEditTextPreference>("sitekey")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(password = value) }
+            (preference as PasswordEditTextPreference).text = value
+            true
+        }
+        findPreference<DropDownPreference>("encMethod")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(method = value) }
+            preference.summary = value
+            true
+        }
+        findPreference<DropDownPreference>("protocol")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(protocol = value) }
+            preference.summary = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("protocol_param")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(protocolParam = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<DropDownPreference>("obfs")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(obfs = value) }
+            preference.summary = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("obfs_param")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(obfsParam = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<DropDownPreference>("route")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(route = value) }
+            preference.summary = value
+            true
+        }
+        findPreference<SwitchPreferenceCompat>("isIpv6")?.setOnPreferenceChangeListener { _, newValue ->
+            AppServices.profileRepository.updateCurrentProfile { it.copy(ipv6 = newValue as Boolean) }
+            true
+        }
+        findPreference<SwitchPreferenceCompat>("isProxyApps")?.setOnPreferenceChangeListener { _, newValue ->
+            startActivity(Intent(requireContext(), AppManager::class.java))
+            AppServices.profileRepository.updateCurrentProfile { it.copy(proxyApps = newValue as Boolean) }
+            true
+        }
+        findPreference<SwitchPreferenceCompat>("isUdpDns")?.setOnPreferenceChangeListener { _, _ ->
+            false
+        }
+        findPreference<SummaryEditTextPreference>("china_dns")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(chinaDns = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("dns")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.profileRepository.updateCurrentProfile { it.copy(dns = value) }
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SwitchPreferenceCompat>("isAutoConnect")?.setOnPreferenceChangeListener { _, newValue ->
+            AppServices.appSettingsStore.setAutoConnect(newValue as Boolean)
+            true
+        }
+        findPreference<SummaryEditTextPreference>("acl_file_url")?.setOnPreferenceChangeListener {
+            preference,
+            newValue,
+            ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.appSettingsStore.setCustomAclUrl(value)
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("gfwlist_url")?.setOnPreferenceChangeListener {
+            preference,
+            newValue,
+            ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.appSettingsStore.setGfwListUrl(value)
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("china_ipv4_route_url")?.setOnPreferenceChangeListener {
+            preference,
+            newValue,
+            ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.appSettingsStore.setChinaIpv4RouteUrl(value)
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SummaryEditTextPreference>("china_ipv6_route_url")?.setOnPreferenceChangeListener {
+            preference,
+            newValue,
+            ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.appSettingsStore.setChinaIpv6RouteUrl(value)
+            (preference as SummaryEditTextPreference).text = value
+            true
+        }
+
+    }
+}

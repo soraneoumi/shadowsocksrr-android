@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="app_name">SSRR</string>
+  <string name="quick_toggle">Подключение</string>
+  <string name="misc_cat">Разное</string>
+  <string name="stat">Сетевая активность</string>
+  <string name="proxy_cat">Настройки сервера</string>
+  <string name="profile_name">Имя профиля</string>
+  <string name="proxy">Сервер</string>
+  <string name="remote_port">Удалённый порт</string>
+  <string name="remote_port_summary">%d (номер порта удалённого сервера)</string>
+  <string name="port">Локальный порт</string>
+  <string name="port_summary">%d (номер локального порта)</string>
+  <string name="sitekey">Пароль</string>
+  <string name="sitekey_summary">Пароль удалённого сервера</string>
+  <string name="protocol">Протокол</string>
+  <string name="protocol_param">Параметры протокола</string>
+  <string name="protocol_param_summary">Параметры протокола сервера</string>
+  <string name="obfs">Obfs</string>
+  <string name="obfs_param">Параметры Obfs</string>
+  <string name="obfs_param_summary">Параметры Obfs сервера</string>
+  <string name="enc_method">Метод шифрования</string>
+  <string name="feature_cat">Дополнительные настройки</string>
+  <string name="ipv6">IPv6 маршрут</string>
+  <string name="ipv6_summary">Перенаправлять IPv6 трафик на удалённый сервер</string>
+  <string name="route_list">Маршрут</string>
+  <string-array name="route_entry">
+    <item>Все</item>
+    <item>Обход LAN</item>
+    <item>Обход Китая</item>
+    <item>Proxy GFWList</item>
+    <item>Пользовательский ACL файл</item>
+  </string-array>
+  <string name="acl_file">ACL File URL</string>
+  <string name="acl_file_summary">HTTP(S) URL файла ACL. Пустое значение или сбой загрузки используют proxy_all.</string>
+  <string name="gfwlist_url">GFWList URL</string>
+  <string name="gfwlist_url_summary">Источник Base64 GFWList. Пустое значение использует встроенный источник.</string>
+  <string name="proxied_apps">Прокси для выбранных приложений</string>
+  <string name="proxied_apps_summary">Установить прокси для выбранных приложений</string>
+  <string name="on">Вкл</string>
+  <string name="bypass_apps">В обход прокси</string>
+  <string name="auto_connect">Авто подключение</string>
+  <string name="auto_connect_summary">Запускать Shadowsocks при включении</string>
+  <string name="udp_dns">Проброс UDP</string>
+  <string name="udp_dns_summary">Пробрасывать UDP пакеты на удалённый сервер</string>
+  <string name="dns">DNS</string>
+  <string name="dns_summary">DNS используется для разрешения конкретного доменного имени, например 8.8.8.8:53</string>
+  <string name="china_dns">China DNS</string>
+  <string name="china_dns_summary">DNS для обычных доменных имён, например 223.5.5.5:53</string>
+  <string name="china_ipv4_route_url">URL маршрутов IPv4 Китая</string>
+  <string name="china_ipv4_route_url_summary">TXT файл с одним IPv4 CIDR в строке. Пустое значение использует встроенный источник.</string>
+  <string name="china_ipv6_route_url">URL маршрутов IPv6 Китая</string>
+  <string name="china_ipv6_route_url_summary">TXT файл с одним IPv6 CIDR в строке. Пустое значение использует встроенный источник.</string>
+  <string name="quick_switch">Переключить</string>
+  <string name="profiles">Профили</string>
+  <string name="recovery">Сброс</string>
+  <string name="recovery_summary">Сброс фоновых задач</string>
+  <string name="ignore_battery_optimization">Запросить игнорирование оптимизации батареи</string>
+  <string name="ignore_battery_optimization_summary">Нажмите, чтобы запросить игнорирование оптимизации батареи. Это помогает избежать обрывов в фоне при выключенном экране, но может увеличить расход батареи и не всегда срабатывает на некоторых устройствах.</string>
+  <string name="about">О приложении</string>
+  <string name="logcat">Logcat</string>
+  <string name="logcat_refresh">Обновить</string>
+  <string name="logcat_clear">Очистить</string>
+  <string name="logcat_copy">Копировать</string>
+  <string name="logcat_share">Поделиться</string>
+  <string name="logcat_loading">Загрузка logcat…</string>
+  <string name="logcat_empty">Вывод logcat недоступен этому приложению.</string>
+  <string name="logcat_loaded">Загружено строк: %1$d, %2$s</string>
+  <string name="logcat_cleared">Буфер logcat очищен.</string>
+  <string name="logcat_copied">Logcat скопирован.</string>
+  <string name="logcat_share_title">Поделиться logcat</string>
+  <string name="share">Поделиться</string>
+  <string name="action_apply_all">Применить настройки для всех профилей</string>
+  <string name="action_export">Экспортировать в буфер обмена</string>
+  <string name="action_import">Импортировать из буфера обмена</string>
+  <string name="action_export_msg">Успешный экспорт.</string>
+  <string name="action_import_msg">Успешный импорт.</string>
+  <string name="action_apply_all_msg">Настройки прокси для приложений применены ко всем профилям.</string>
+  <string name="profile_share_clip_label">SSR ссылка</string>
+  <string name="profile_share_copied">SSR ссылка скопирована в буфер обмена.</string>
+  <string name="profile_untitled">Без названия</string>
+  <string name="delete_profile_title">Удалить профиль</string>
+  <string name="delete_profile_message">Удалить %1$s?</string>
+  <string name="delete_profile_done">Профиль удалён.</string>
+  <string name="delete_profile_missing">Профиль больше не существует.</string>
+  <string name="add_profile_methods_scan_qr_code">Сканировать QR код</string>
+  <string name="add_profile_methods_manual_settings">Настройка вручную</string>
+  <string name="ping">Пинг</string>
+  <string name="frontproxy_set">FrontProxy</string>
+  <string name="frontproxy_summary">Сейчас недоступно.</string>
+  <string name="group_name">Название группы</string>
+  <string name="proxy_click">Нажмите для просмотра и редактирования адреса</string>
+  <string name="toggle_service_state">Запустить сервис</string>
+  <string name="sent">Отправлено:</string>
+  <string name="received">Получено:</string>
+</resources>

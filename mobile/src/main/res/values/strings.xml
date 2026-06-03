@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+  <string name="app_name">SSRR</string>
+  <string name="quick_toggle">Toggle</string>
+
+  <!-- global/misc category -->
+  <string name="misc_cat">Misc</string>
+  <string name="stat">Network Traffic</string>
+
+  <!-- proxy category -->
+  <string name="proxy_cat">Server Settings</string>
+  <string name="profile_name">Profile Name</string>
+  <string name="proxy">Server</string>
+  <string name="remote_port">Remote Port</string>
+  <string name="remote_port_summary">%d (port number of the remote server)</string>
+  <string name="port">Local Port</string>
+  <string name="port_summary">%d (port number of the local server)</string>
+  <string name="sitekey">Password</string>
+  <string name="sitekey_summary">Password of the remote server</string>
+  <string name="protocol">Protocol</string>
+  <string name="protocol_param">Protocol Param</string>
+  <string name="protocol_param_summary">Protocol param you input in your server</string>
+  <string name="obfs">Obfs</string>
+  <string name="obfs_param">Obfs Param</string>
+  <string name="obfs_param_summary">Obfs param you put in your server</string>
+  <string name="enc_method">Encrypt Method</string>
+
+  <!-- feature category -->
+  <string name="feature_cat">Feature Settings</string>
+  <string name="ipv6">IPv6 Route</string>
+  <string name="ipv6_summary">Redirect IPv6 traffic to remote</string>
+  <string name="route_list">Route</string>
+  <string-array name="route_entry">
+    <item>All</item>
+    <item>Bypass LAN</item>
+    <item>Bypass China</item>
+    <item>Proxy GFWList</item>
+    <item>Customize ACL File</item>
+  </string-array>
+  <string name="acl_file">ACL File URL</string>
+  <string name="acl_file_summary">HTTP(S) ACL file URL. Empty or failed downloads use proxy_all.</string>
+  <string name="gfwlist_url">GFWList URL</string>
+  <string name="gfwlist_url_summary">Base64 GFWList source. Empty uses the built-in source.</string>
+  <string name="proxied_apps">Per-App Proxy</string>
+  <string name="proxied_apps_summary">Set proxy for selected apps, requires NAT mode under Android 4.x</string>
+  <string name="on">On</string>
+  <string name="bypass_apps">Bypass Mode</string>
+  <string name="auto_connect">Auto Connect</string>
+  <string name="auto_connect_summary">Enable ShadowsocksR on startup</string>
+  <string name="udp_dns">UDP Forwarding</string>
+  <string name="udp_dns_summary">Forward UDP packets to remote</string>
+  <string name="dns">DNS</string>
+  <string name="dns_summary">The DNS server you want to use to resolve special domain,e.g. 8.8.8.8:53</string>
+  <string name="china_dns">China DNS</string>
+  <string name="china_dns_summary">The DNS server you want to use to resolve normal domain,e.g. 223.5.5.5:53</string>
+  <string name="china_ipv4_route_url">China IPv4 Route URL</string>
+  <string name="china_ipv4_route_url_summary">TXT file using one IPv4 CIDR per line. Empty uses the built-in source.</string>
+  <string name="china_ipv6_route_url">China IPv6 Route URL</string>
+  <string name="china_ipv6_route_url_summary">TXT file using one IPv6 CIDR per line. Empty uses the built-in source.</string>
+
+  <!-- notification category -->
+  <string name="quick_switch">Switch</string>
+
+  <!-- alert category -->
+
+  <!-- menu category -->
+  <string name="profiles">Profiles</string>
+  <string name="recovery">Reset</string>
+  <string name="recovery_summary">Reset all the background services</string>
+  <string name="ignore_battery_optimization">Request ignore battery optimizations</string>
+  <string name="ignore_battery_optimization_summary">Click to request trigger Ignore the battery optimization, to avoid background hiccups caused by hibernation when off screen, will increase the battery consumption, may not be triggered properly on some devices.</string>
+  <string name="about">About</string>
+  <string name="logcat">Logcat</string>
+  <string name="logcat_refresh">Refresh</string>
+  <string name="logcat_clear">Clear</string>
+  <string name="logcat_copy">Copy</string>
+  <string name="logcat_share">Share</string>
+  <string name="logcat_loading">Loading logcat…</string>
+  <string name="logcat_empty">No logcat output is visible to this app.</string>
+  <string name="logcat_loaded">Loaded %1$d lines at %2$s</string>
+  <string name="logcat_cleared">Logcat buffer cleared.</string>
+  <string name="logcat_copied">Logcat copied.</string>
+  <string name="logcat_share_title">Share logcat</string>
+  <string name="share">Share</string>
+  <string name="action_apply_all">Apply Settings to All Profiles</string>
+  <string name="action_export">Export to Clipboard</string>
+  <string name="action_import">Import from Clipboard</string>
+  <string name="action_export_msg">Successfully exported profiles.</string>
+  <string name="action_import_msg">Successfully imported profiles.</string>
+  <string name="action_apply_all_msg">Applied per-app proxy settings to all profiles.</string>
+  <string name="profile_share_clip_label">SSR Link</string>
+  <string name="profile_share_copied">SSR link copied to clipboard.</string>
+  <string name="profile_untitled">Untitled</string>
+  <string name="delete_profile_title">Delete Profile</string>
+  <string name="delete_profile_message">Delete %1$s?</string>
+  <string name="delete_profile_done">Profile deleted.</string>
+  <string name="delete_profile_missing">Profile no longer exists.</string>
+
+  <!-- profile -->
+  <string name="add_profile_methods_scan_qr_code">Scan QR code</string>
+  <string name="add_profile_methods_manual_settings">Manual Settings</string>
+  <string name="ping">Ping</string>
+
+  <string name="frontproxy_set">FrontProxy</string>
+  <string name="frontproxy_summary">Currently unavailable.</string>
+
+  <string name="group_name">Group Name</string>
+  <string name="proxy_click">Click on the group name to view its URL</string>
+
+  <!-- tasker -->
+  <string name="toggle_service_state">Start the service</string>
+
+  <!-- status -->
+  <string name="sent">Sent:</string>
+  <string name="received">Received:</string>
+</resources>

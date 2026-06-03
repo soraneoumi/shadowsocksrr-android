@@ -1,0 +1,140 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+
+    <application
+        android:name=".ShadowsocksApplication"
+        android:allowBackup="false"
+        android:fullBackupContent="false"
+        android:hardwareAccelerated="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.Material">
+
+        <activity
+            android:name=".Shadowsocks"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ShadowsocksRunnerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <activity
+            android:name=".ProfileManagerActivity"
+            android:exported="true"
+            android:label="@string/profiles"
+            android:parentActivityName=".Shadowsocks">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ssr" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ScannerActivity"
+            android:exported="false"
+            android:label="@string/add_profile_methods_scan_qr_code"
+            android:parentActivityName=".ProfileManagerActivity" />
+
+        <activity
+            android:name=".AboutActivity"
+            android:exported="false"
+            android:label="@string/about"
+            android:parentActivityName=".Shadowsocks" />
+
+        <activity
+            android:name=".LogcatActivity"
+            android:exported="false"
+            android:label="@string/logcat"
+            android:parentActivityName=".Shadowsocks" />
+
+        <activity
+            android:name=".AppManager"
+            android:exported="false"
+            android:label="@string/proxied_apps"
+            android:parentActivityName=".Shadowsocks" />
+
+        <activity
+            android:name=".ShadowsocksQuickSwitchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/quick_switch"
+            android:taskAffinity=""
+            android:theme="@style/PopupTheme.QuickSwitch" />
+
+        <activity
+            android:name=".TaskerActivity"
+            android:exported="false"
+            android:label="@string/app_name" />
+
+        <activity
+            android:name=".QuickToggleShortcut"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <service
+            android:name="com.github.shadowsocks.ShadowsocksVpnService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            tools:ignore="ForegroundServicePermission">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".ShadowsocksTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_start_connected"
+            android:label="@string/quick_toggle"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <receiver
+            android:name="com.github.shadowsocks.TaskerReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name="com.github.shadowsocks.BootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

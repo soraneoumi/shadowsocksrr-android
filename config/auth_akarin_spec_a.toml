@@ -1,0 +1,16 @@
+[logging]
+level = "info"
+
+[server]
+listen = "127.0.0.1:18389"
+cipher = "none"
+udp_enabled = true
+udp_listen = "127.0.0.1:18389"
+
+[obfs]
+method = "tls1.2_ticket_auth"
+
+[protocol]
+method = "auth_akarin_spec_a"
+password = "replace-with-your-shared-password"
+protocol_param = "64#time_dif=300"

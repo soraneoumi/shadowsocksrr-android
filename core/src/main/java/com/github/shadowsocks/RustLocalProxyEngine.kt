@@ -1,0 +1,251 @@
+package com.github.shadowsocks
+
+import android.content.Context
+import android.os.SystemClock
+import android.util.Log
+import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
+import com.github.shadowsocks.core.data.entity.ProfileEntity
+import com.github.shadowsocks.core.route.RouteMode
+import com.github.shadowsocks.core.runtime.LocalProxyEngine
+import com.github.shadowsocks.core.runtime.ProxyEngineConfig
+import com.github.shadowsocks.core.runtime.TrafficSnapshot
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.Socket
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+class RustLocalProxyEngine(
+    private val context: Context,
+    private val validator: ProfileCompatibilityValidator,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : LocalProxyEngine {
+    @Volatile
+    private var process: Process? = null
+    private var stdoutThread: Thread? = null
+    private var stderrThread: Thread? = null
+    private var configFile: File? = null
+
+    override suspend fun start(config: ProxyEngineConfig): Result<Unit> = withContext(dispatcher) {
+        stop().getOrThrow()
+        try {
+            val profile = config.profile
+            val errors = validator.validationErrors(profile)
+            if (errors.isNotEmpty()) {
+                error(errors.joinToString(separator = "\n"))
+            }
+            val executable = findExecutable()
+                ?: error("ssrr-local executable was not found in nativeLibraryDir.")
+            val workingDirectory = File(context.noBackupFilesDir, "ssrr-local").apply { mkdirs() }
+            val routeMode = RouteMode.fromValue(profile.route)
+            val appSettings = AppServices.appSettingsStore.state.value
+            val routeAclFile = File(workingDirectory, "runtime.acl")
+            val hasRouteAcl = ChinaRouteData.writeRouteAcl(
+                context = context,
+                destination = routeAclFile,
+                routeMode = routeMode,
+                settings = appSettings,
+            )
+            val profileConfig = File(workingDirectory, "config-${profile.localPort}.toml")
+            val serverRemote = ServerEndpointResolver.resolveForRuntime(
+                context = context,
+                profileHost = profile.host,
+                remotePort = profile.remotePort,
+                chinaDns = profile.chinaDns,
+            )
+            profileConfig.writeText(
+                profile.toSsrrLocalToml(
+                    serverRemote = serverRemote,
+                    customAclFile = routeAclFile.takeIf { hasRouteAcl },
+                ),
+                Charsets.UTF_8,
+            )
+            configFile = profileConfig
+
+            val started = ProcessBuilder(
+                executable.absolutePath,
+                "--config",
+                profileConfig.absolutePath,
+            )
+                .directory(workingDirectory)
+                .redirectErrorStream(false)
+                .start()
+            process = started
+            stdoutThread = drain(started.inputStream, error = false)
+            stderrThread = drain(started.errorStream, error = true)
+            waitUntilReady(started, profile.localPort)
+            Result.success(Unit)
+        } catch (error: Throwable) {
+            runCatching { stop().getOrThrow() }
+            Result.failure(error)
+        }
+    }
+
+    override suspend fun stop(): Result<Unit> = withContext(dispatcher) {
+        runCatching {
+            val current = process
+            process = null
+            current?.stopProcess()
+            joinDrainer(stdoutThread)
+            joinDrainer(stderrThread)
+            stdoutThread = null
+            stderrThread = null
+        }
+    }
+
+    override fun isRunning(): Boolean = process?.isAlive == true
+
+    override fun trafficSnapshot(sampledAtMillis: Long): TrafficSnapshot {
+        return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+    }
+
+    private fun findExecutable(): File? {
+        val libDir = File(context.applicationInfo.nativeLibraryDir)
+        return listOf(
+            File(libDir, "libssrr-local.so"),
+            File(libDir, "ssrr-local"),
+        ).firstOrNull { it.canExecute() || it.setExecutable(true, false) }
+    }
+
+    private suspend fun waitUntilReady(process: Process, port: Int) {
+        val deadline = SystemClock.elapsedRealtime() + START_TIMEOUT_MILLIS
+        var lastError: Throwable? = null
+        while (SystemClock.elapsedRealtime() < deadline) {
+            if (!process.isAlive) {
+                error("ssrr-local exited before opening SOCKS port, exit code: ${process.exitValue()}")
+            }
+            try {
+                Socket().use { socket ->
+                    socket.connect(
+                        InetSocketAddress(InetAddress.getByName("127.0.0.1"), port),
+                        READY_CONNECT_TIMEOUT_MILLIS.toInt(),
+                    )
+                }
+                return
+            } catch (error: IOException) {
+                lastError = error
+                delay(READY_RETRY_DELAY_MILLIS)
+            }
+        }
+        throw IOException("Timed out waiting for ssrr-local on 127.0.0.1:$port", lastError)
+    }
+
+    private fun drain(input: InputStream, error: Boolean): Thread {
+        return thread(
+            start = true,
+            isDaemon = true,
+            name = if (error) "ssrr-local-stderr" else "ssrr-local-stdout",
+        ) {
+            try {
+                input.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        if (error) Log.w(TAG, line) else Log.d(TAG, line)
+                    }
+                }
+            } catch (_: IOException) {
+                Unit
+            }
+        }
+    }
+
+    private fun joinDrainer(thread: Thread?) {
+        if (thread == null || thread === Thread.currentThread()) return
+        try {
+            thread.join(PROCESS_STOP_TIMEOUT_MILLIS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    private fun Process.stopProcess() {
+        destroy()
+        try {
+            if (!waitFor(PROCESS_STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                destroyForcibly()
+                waitFor(PROCESS_STOP_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)
+            }
+        } catch (_: InterruptedException) {
+            destroyForcibly()
+            Thread.currentThread().interrupt()
+        }
+    }
+
+    private companion object {
+        const val TAG = "RustLocalProxyEngine"
+        const val START_TIMEOUT_MILLIS = 3_000L
+        const val READY_CONNECT_TIMEOUT_MILLIS = 100L
+        const val READY_RETRY_DELAY_MILLIS = 50L
+        const val PROCESS_STOP_TIMEOUT_MILLIS = 1_000L
+    }
+}
+
+private fun ProfileEntity.toSsrrLocalToml(
+    serverRemote: String,
+    customAclFile: File?,
+): String {
+    return buildString {
+        appendLine("[logging]")
+        appendLine("level = \"warn\"")
+        appendLine()
+        appendLine("[local]")
+        appendTomlString("listen", "127.0.0.1:$localPort")
+        appendLine("read_buffer_size = 1048576")
+        appendLine()
+        appendLine("[server]")
+        appendTomlString("remote", serverRemote)
+        appendTomlString("cipher", method.trim().lowercase())
+        appendLine()
+        appendLine("[obfs]")
+        appendTomlString("method", obfs.trim().lowercase())
+        appendTomlString("obfs_param", obfsParam)
+        appendTomlString("host", obfsParam)
+        appendLine()
+        appendLine("[protocol]")
+        appendTomlString("method", protocol.trim().lowercase())
+        appendTomlString("password", password)
+        appendTomlString("protocol_param", protocolParam)
+        appendLine("tcp_mss = 0")
+        appendLine("overhead = 4")
+        appendLine("udp_packet_size = 1232")
+        appendLine()
+        appendLine("[dns]")
+        appendTomlString("remote", parsePrimaryDnsEndpoint(dns).toResolvedSocketAddressString())
+        appendTomlString("china", parseChinaDnsEndpoint(chinaDns).toResolvedSocketAddressString())
+        appendTomlString("custom_acl_file", customAclFile?.absolutePath.orEmpty())
+    }
+}
+
+private fun DnsEndpoint.toResolvedSocketAddressString(): String {
+    val normalizedHost = runCatching { InetAddress.getByName(host.trim()).hostAddress }.getOrNull()
+        ?: host.trim()
+    val formattedHost = if (':' in normalizedHost && !normalizedHost.startsWith("[")) {
+        "[$normalizedHost]"
+    } else {
+        normalizedHost
+    }
+    return "$formattedHost:$port"
+}
+
+private fun StringBuilder.appendTomlString(key: String, value: String) {
+    append(key)
+    append(" = ")
+    append('"')
+    value.forEach { char ->
+        when (char) {
+            '\\' -> append("\\\\")
+            '"' -> append("\\\"")
+            '\n' -> append("\\n")
+            '\r' -> append("\\r")
+            '\t' -> append("\\t")
+            else -> append(char)
+        }
+    }
+    appendLine('"')
+}

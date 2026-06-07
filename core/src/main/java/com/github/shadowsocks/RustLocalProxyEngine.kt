@@ -1,6 +1,8 @@
 package com.github.shadowsocks
 
 import android.content.Context
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import android.os.SystemClock
 import android.util.Log
 import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
@@ -32,6 +34,7 @@ class RustLocalProxyEngine(
     private var stdoutThread: Thread? = null
     private var stderrThread: Thread? = null
     private var configFile: File? = null
+    private var controlSocketFile: File? = null
 
     override suspend fun start(config: ProxyEngineConfig): Result<Unit> = withContext(dispatcher) {
         stop().getOrThrow()
@@ -54,20 +57,17 @@ class RustLocalProxyEngine(
                 settings = appSettings,
             )
             val profileConfig = File(workingDirectory, "config-${profile.localPort}.toml")
-            val serverRemote = ServerEndpointResolver.resolveForRuntime(
-                context = context,
-                profileHost = profile.host,
-                remotePort = profile.remotePort,
-                chinaDns = profile.chinaDns,
-            )
+            val controlSocket = File(workingDirectory, "control-${profile.localPort}.sock")
             profileConfig.writeText(
                 profile.toSsrrLocalToml(
-                    serverRemote = serverRemote,
+                    serverRemote = profile.toServerRemoteEndpoint(),
+                    controlSocketPath = controlSocket.absolutePath,
                     customAclFile = routeAclFile.takeIf { hasRouteAcl },
                 ),
                 Charsets.UTF_8,
             )
             configFile = profileConfig
+            controlSocketFile = controlSocket
 
             val started = ProcessBuilder(
                 executable.absolutePath,
@@ -88,15 +88,36 @@ class RustLocalProxyEngine(
         }
     }
 
+    override suspend fun notifyNetworkChanged(): Result<Unit> = withContext(dispatcher) {
+        runCatching {
+            val socketFile = controlSocketFile ?: return@runCatching
+            if (process?.isAlive != true) return@runCatching
+            LocalSocket().use { socket ->
+                socket.connect(
+                    LocalSocketAddress(
+                        socketFile.absolutePath,
+                        LocalSocketAddress.Namespace.FILESYSTEM,
+                    ),
+                )
+                socket.outputStream.write(NETWORK_CHANGED_COMMAND)
+                socket.outputStream.flush()
+            }
+        }
+    }
+
     override suspend fun stop(): Result<Unit> = withContext(dispatcher) {
         runCatching {
             val current = process
+            val controlSocket = controlSocketFile
             process = null
+            controlSocketFile = null
             current?.stopProcess()
             joinDrainer(stdoutThread)
             joinDrainer(stderrThread)
             stdoutThread = null
             stderrThread = null
+            runCatching { controlSocket?.delete() }
+            Unit
         }
     }
 
@@ -183,11 +204,24 @@ class RustLocalProxyEngine(
         const val READY_CONNECT_TIMEOUT_MILLIS = 100L
         const val READY_RETRY_DELAY_MILLIS = 50L
         const val PROCESS_STOP_TIMEOUT_MILLIS = 1_000L
+        val NETWORK_CHANGED_COMMAND = "network_changed\n".toByteArray(Charsets.UTF_8)
     }
+}
+
+internal fun ProfileEntity.toServerRemoteEndpoint(): String {
+    val host = host.trim()
+        .removePrefix("[")
+        .removeSuffix("]")
+        .trim()
+        .trimEnd('.')
+    require(host.isNotBlank()) { "server.remote must not be empty." }
+    val formattedHost = if (':' in host && !host.startsWith("[")) "[$host]" else host
+    return "$formattedHost:$remotePort"
 }
 
 private fun ProfileEntity.toSsrrLocalToml(
     serverRemote: String,
+    controlSocketPath: String,
     customAclFile: File?,
 ): String {
     return buildString {
@@ -197,6 +231,9 @@ private fun ProfileEntity.toSsrrLocalToml(
         appendLine("[local]")
         appendTomlString("listen", "127.0.0.1:$localPort")
         appendLine("read_buffer_size = 1048576")
+        appendLine()
+        appendLine("[control]")
+        appendTomlString("listen", controlSocketPath)
         appendLine()
         appendLine("[server]")
         appendTomlString("remote", serverRemote)

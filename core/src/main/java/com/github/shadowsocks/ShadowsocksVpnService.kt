@@ -2,11 +2,12 @@ package com.github.shadowsocks
 
 import android.content.Context
 import android.content.Intent
-import android.net.LocalSocket
-import android.net.LocalSocketAddress
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.LinkProperties
+import android.net.LocalSocket
+import android.net.LocalSocketAddress
 import android.net.Network
 import android.net.VpnService
 import android.os.Build
@@ -52,6 +53,7 @@ class ShadowsocksVpnService : VpnService() {
         private const val PRIVATE_VLAN6_CLIENT = "fdfe:dcba:9876::1"
         private const val PRIVATE_VLAN6_PREFIX_LENGTH = 126
         private const val TRAFFIC_UPDATE_INTERVAL_MILLIS = 1_000L
+        private const val NETWORK_CHANGE_NOTIFY_DEBOUNCE_MILLIS = 300L
         private const val TAG = "ShadowsocksVpnService"
         private val publishedState = AtomicReference(TunnelState())
 
@@ -135,21 +137,18 @@ class ShadowsocksVpnService : VpnService() {
     private var preserveErrorStateOnStop = false
     private var runtimeStartInProgress = false
     private val runtimeGeneration = AtomicInteger(0)
-    @Volatile
-    private var underlyingNetwork: Network? = null
-        set(value) {
-            field = value
-            if (vpnInterface != null) runCatching { setUnderlyingNetworks(underlyingNetworks) }
-        }
-    private val underlyingNetworks: Array<Network>?
-        get() = underlyingNetwork?.let { arrayOf(it) }
+    private val networkEventSequence = AtomicInteger(0)
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            underlyingNetwork = network
+            scheduleNetworkChangedNotification("available")
         }
 
         override fun onLost(network: Network) {
-            if (underlyingNetwork == network) underlyingNetwork = connectivityManager.activeNetwork
+            scheduleNetworkChangedNotification("lost")
+        }
+
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: LinkProperties) {
+            scheduleNetworkChangedNotification("link-properties")
         }
     }
 
@@ -242,6 +241,7 @@ class ShadowsocksVpnService : VpnService() {
                     }
                     engine = candidateEngine
                     activeEngine = null
+                    startNetworkChangeListener()
                     val initialTraffic = candidateEngine.trafficSnapshot(SystemClock.elapsedRealtime())
                     publishTunnelState(
                         TunnelState(
@@ -366,8 +366,8 @@ class ShadowsocksVpnService : VpnService() {
     }
 
     private fun closeVpnStack() {
+        stopNetworkChangeListener()
         tun2SocksRunner.stop()
-        stopUnderlyingNetworkListener()
         runCatching { vpnInterface?.close() }
         vpnInterface = null
     }
@@ -379,9 +379,43 @@ class ShadowsocksVpnService : VpnService() {
         )
     }
 
+    private fun startNetworkChangeListener() {
+        if (networkCallbackRegistered) return
+        runCatching {
+            connectivityManager.registerDefaultNetworkCallback(networkCallback)
+            networkCallbackRegistered = true
+        }.onFailure { error ->
+            Log.w(TAG, "Failed to register network change callback", error)
+        }
+    }
+
+    private fun stopNetworkChangeListener() {
+        networkEventSequence.incrementAndGet()
+        if (!networkCallbackRegistered) return
+        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        networkCallbackRegistered = false
+    }
+
+    private fun scheduleNetworkChangedNotification(reason: String) {
+        val sequence = networkEventSequence.incrementAndGet()
+        scope.launch {
+            delay(NETWORK_CHANGE_NOTIFY_DEBOUNCE_MILLIS)
+            if (networkEventSequence.get() != sequence) return@launch
+            val activeEngine = engine ?: return@launch
+            if (!activeEngine.isRunning()) return@launch
+            val error = runCatching { activeEngine.notifyNetworkChanged() }
+                .fold(
+                    onSuccess = { result -> result.exceptionOrNull() },
+                    onFailure = { throwable -> throwable },
+                )
+            if (error != null) {
+                Log.d(TAG, "Failed to notify local proxy about network change: $reason", error)
+            }
+        }
+    }
+
     private fun establishVpn(profile: ProfileEntity, generation: Int) {
         try {
-            startUnderlyingNetworkListener()
             val tun = buildTunnel(profile)
             val sockPath = File(noBackupFilesDir, "sock_path").absolutePath
             vpnInterface = tun
@@ -431,23 +465,8 @@ class ShadowsocksVpnService : VpnService() {
         }
         addProfileDnsServer(builder, profile)
 
-        builder.setUnderlyingNetworks(underlyingNetworks)
         return builder.establish()
             ?: error("Failed to establish VPN interface.")
-    }
-
-    private fun startUnderlyingNetworkListener() {
-        if (networkCallbackRegistered) return
-        underlyingNetwork = connectivityManager.activeNetwork
-        connectivityManager.registerDefaultNetworkCallback(networkCallback)
-        networkCallbackRegistered = true
-    }
-
-    private fun stopUnderlyingNetworkListener() {
-        if (!networkCallbackRegistered) return
-        runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
-        networkCallbackRegistered = false
-        underlyingNetwork = null
     }
 
     private fun applyAppSelection(builder: Builder, profile: ProfileEntity) {

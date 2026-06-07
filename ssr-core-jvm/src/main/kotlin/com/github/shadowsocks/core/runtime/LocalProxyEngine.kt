@@ -27,6 +27,7 @@ data class TrafficSnapshot(
 
 interface LocalProxyEngine {
     suspend fun start(config: ProxyEngineConfig): Result<Unit>
+    suspend fun notifyNetworkChanged(): Result<Unit> = Result.success(Unit)
     suspend fun stop(): Result<Unit>
     fun isRunning(): Boolean
     fun trafficSnapshot(sampledAtMillis: Long): TrafficSnapshot

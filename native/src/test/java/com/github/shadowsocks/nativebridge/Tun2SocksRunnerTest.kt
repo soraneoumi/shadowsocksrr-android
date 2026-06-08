@@ -8,7 +8,7 @@ import java.io.File
 
 class Tun2SocksRunnerTest {
     @Test
-    fun singTunCommandUsesSocketFdDeviceAndSystemStack() {
+    fun singTunCommandUsesSocketFdDeviceAndGvisorStack() {
         val executable = File("/data/app/libsing-tun2socks.so")
         val command = buildSingTun2SocksCommand(
             executable = executable,
@@ -25,7 +25,7 @@ class Tun2SocksRunnerTest {
         assertArgumentValue(command, "--device", "socketfd:///data/user/0/app/no_backup/sock_path")
         assertArgumentValue(command, "--proxy", "socks5://127.0.0.1:1080")
         assertArgumentValue(command, "--mtu", "1500")
-        assertArgumentValue(command, "--stack", "system")
+        assertArgumentValue(command, "--stack", "gvisor")
         assertArgumentValue(command, "--inet4-address", "172.19.0.1/30")
         assertArgumentValue(command, "--inet6-address", "fdfe:dcba:9876::1/126")
         assertArgumentValue(command, "--udp-timeout", "30s")

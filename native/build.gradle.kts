@@ -95,6 +95,8 @@ val buildSingTun2SocksArm64 = tasks.register<Exec>("buildSingTun2SocksArm64") {
     commandLine(
         goExecutable.get(),
         "build",
+        "-tags",
+        "with_gvisor",
         "-trimpath",
         "-ldflags",
         "-s -w -buildid=",

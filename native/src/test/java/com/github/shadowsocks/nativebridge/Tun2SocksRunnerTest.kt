@@ -8,15 +8,16 @@ import java.io.File
 
 class Tun2SocksRunnerTest {
     @Test
-    fun gvisorCommandUsesSocketFdDeviceAndAutoTuning() {
-        val executable = File("/data/app/libtun2socks-gvisor.so")
-        val command = buildGvisorTun2SocksCommand(
+    fun singTunCommandUsesSocketFdDeviceAndSystemStack() {
+        val executable = File("/data/app/libsing-tun2socks.so")
+        val command = buildSingTun2SocksCommand(
             executable = executable,
             config = Tun2SocksConfig(
                 socksServerAddress = "127.0.0.1:1080",
                 mtu = 1500,
                 enableUdpRelay = true,
                 socketPath = "/data/user/0/app/no_backup/sock_path",
+                inet6Address = "fdfe:dcba:9876::1/126",
             ),
         )
 
@@ -24,10 +25,10 @@ class Tun2SocksRunnerTest {
         assertArgumentValue(command, "--device", "socketfd:///data/user/0/app/no_backup/sock_path")
         assertArgumentValue(command, "--proxy", "socks5://127.0.0.1:1080")
         assertArgumentValue(command, "--mtu", "1500")
-        assertArgumentValue(command, "--tcp-sndbuf", GVISOR_TCP_BUFFER_SIZE_BYTES.toString())
-        assertArgumentValue(command, "--tcp-rcvbuf", GVISOR_TCP_BUFFER_SIZE_BYTES.toString())
+        assertArgumentValue(command, "--stack", "system")
+        assertArgumentValue(command, "--inet4-address", "172.19.0.1/30")
+        assertArgumentValue(command, "--inet6-address", "fdfe:dcba:9876::1/126")
         assertArgumentValue(command, "--udp-timeout", "30s")
-        assertTrue(command.contains("--tcp-auto-tuning"))
         assertFalse(command.contains("--sock-path"))
         assertFalse(command.contains("--dnsgw"))
         assertFalse(command.contains("--netif-ipaddr"))
@@ -35,9 +36,9 @@ class Tun2SocksRunnerTest {
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun gvisorCommandRejectsDisabledUdpRelay() {
-        buildGvisorTun2SocksCommand(
-            executable = File("/data/app/libtun2socks-gvisor.so"),
+    fun singTunCommandRejectsDisabledUdpRelay() {
+        buildSingTun2SocksCommand(
+            executable = File("/data/app/libsing-tun2socks.so"),
             config = Tun2SocksConfig(
                 socksServerAddress = "127.0.0.1:1080",
                 enableUdpRelay = false,

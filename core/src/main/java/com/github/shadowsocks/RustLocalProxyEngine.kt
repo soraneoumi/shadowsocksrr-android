@@ -3,7 +3,10 @@ package com.github.shadowsocks
 import android.content.Context
 import android.net.LocalSocket
 import android.net.LocalSocketAddress
+import android.net.VpnService
 import android.os.SystemClock
+import android.os.ParcelFileDescriptor
+import android.system.Os
 import android.util.Log
 import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
 import com.github.shadowsocks.core.data.entity.ProfileEntity
@@ -33,8 +36,12 @@ class RustLocalProxyEngine(
     private var process: Process? = null
     private var stdoutThread: Thread? = null
     private var stderrThread: Thread? = null
+    private var protectThread: Thread? = null
+    @Volatile
+    private var protectSocket: LocalSocket? = null
     private var configFile: File? = null
     private var controlSocketFile: File? = null
+    private var protectSocketFile: File? = null
 
     override suspend fun start(config: ProxyEngineConfig): Result<Unit> = withContext(dispatcher) {
         stop().getOrThrow()
@@ -58,16 +65,19 @@ class RustLocalProxyEngine(
             )
             val profileConfig = File(workingDirectory, "config-${profile.localPort}.toml")
             val controlSocket = File(workingDirectory, "control-${profile.localPort}.sock")
+            val protectSocket = File(workingDirectory, "protect-${profile.localPort}.sock")
             profileConfig.writeText(
                 profile.toSsrrLocalToml(
                     serverRemote = profile.toServerRemoteEndpoint(),
                     controlSocketPath = controlSocket.absolutePath,
+                    protectSocketPath = protectSocket.absolutePath,
                     customAclFile = routeAclFile.takeIf { hasRouteAcl },
                 ),
                 Charsets.UTF_8,
             )
             configFile = profileConfig
             controlSocketFile = controlSocket
+            protectSocketFile = protectSocket
 
             val started = ProcessBuilder(
                 executable.absolutePath,
@@ -78,6 +88,7 @@ class RustLocalProxyEngine(
                 .redirectErrorStream(false)
                 .start()
             process = started
+            protectThread = startSocketProtectClient(protectSocket)
             stdoutThread = drain(started.inputStream, error = false)
             stderrThread = drain(started.errorStream, error = true)
             waitUntilReady(started, profile.localPort)
@@ -109,14 +120,20 @@ class RustLocalProxyEngine(
         runCatching {
             val current = process
             val controlSocket = controlSocketFile
+            val protectSocketPath = protectSocketFile
             process = null
             controlSocketFile = null
+            protectSocketFile = null
+            closeProtectSocket()
             current?.stopProcess()
+            joinDrainer(protectThread)
             joinDrainer(stdoutThread)
             joinDrainer(stderrThread)
+            protectThread = null
             stdoutThread = null
             stderrThread = null
             runCatching { controlSocket?.delete() }
+            runCatching { protectSocketPath?.delete() }
             Unit
         }
     }
@@ -176,6 +193,66 @@ class RustLocalProxyEngine(
         }
     }
 
+    private fun startSocketProtectClient(socketFile: File): Thread {
+        val service = context as? VpnService
+            ?: error("RustLocalProxyEngine requires a VpnService context for socket protection.")
+        return thread(
+            start = true,
+            isDaemon = true,
+            name = "ssrr-local-protect",
+        ) {
+            while (process?.isAlive == true && !Thread.currentThread().isInterrupted) {
+                try {
+                    LocalSocket().use { socket ->
+                        protectSocket = socket
+                        socket.connect(
+                            LocalSocketAddress(
+                                socketFile.absolutePath,
+                                LocalSocketAddress.Namespace.FILESYSTEM,
+                            ),
+                        )
+                        val buffer = ByteArray(1)
+                        while (process?.isAlive == true && !Thread.currentThread().isInterrupted) {
+                            val read = socket.inputStream.read(buffer)
+                            if (read < 0) break
+                            val protected = socket.ancillaryFileDescriptors
+                                ?.firstOrNull()
+                                ?.let { descriptor -> protectDescriptor(service, descriptor) }
+                                ?: false
+                            socket.outputStream.write(if (protected) 1 else 0)
+                            socket.outputStream.flush()
+                        }
+                    }
+                } catch (error: IOException) {
+                    if (process?.isAlive == true && !Thread.currentThread().isInterrupted) {
+                        SystemClock.sleep(PROTECT_RECONNECT_DELAY_MILLIS)
+                    }
+                } finally {
+                    protectSocket = null
+                }
+            }
+        }
+    }
+
+    private fun protectDescriptor(service: VpnService, descriptor: java.io.FileDescriptor): Boolean {
+        var dup: ParcelFileDescriptor? = null
+        return try {
+            dup = ParcelFileDescriptor.dup(descriptor)
+            service.protect(dup.fd)
+        } catch (error: Throwable) {
+            Log.w(TAG, "Failed to protect ssrr-local socket", error)
+            false
+        } finally {
+            runCatching { dup?.close() }
+            runCatching { Os.close(descriptor) }
+        }
+    }
+
+    private fun closeProtectSocket() {
+        runCatching { protectSocket?.close() }
+        protectSocket = null
+    }
+
     private fun joinDrainer(thread: Thread?) {
         if (thread == null || thread === Thread.currentThread()) return
         try {
@@ -204,6 +281,7 @@ class RustLocalProxyEngine(
         const val READY_CONNECT_TIMEOUT_MILLIS = 100L
         const val READY_RETRY_DELAY_MILLIS = 50L
         const val PROCESS_STOP_TIMEOUT_MILLIS = 1_000L
+        const val PROTECT_RECONNECT_DELAY_MILLIS = 100L
         val NETWORK_CHANGED_COMMAND = "network_changed\n".toByteArray(Charsets.UTF_8)
     }
 }
@@ -222,6 +300,7 @@ internal fun ProfileEntity.toServerRemoteEndpoint(): String {
 private fun ProfileEntity.toSsrrLocalToml(
     serverRemote: String,
     controlSocketPath: String,
+    protectSocketPath: String,
     customAclFile: File?,
 ): String {
     return buildString {
@@ -234,6 +313,7 @@ private fun ProfileEntity.toSsrrLocalToml(
         appendLine()
         appendLine("[control]")
         appendTomlString("listen", controlSocketPath)
+        appendTomlString("protect_path", protectSocketPath)
         appendLine()
         appendLine("[server]")
         appendTomlString("remote", serverRemote)

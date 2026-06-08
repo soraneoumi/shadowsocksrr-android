@@ -9,39 +9,45 @@ import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
-internal const val GVISOR_EXECUTABLE_NAME = "libtun2socks-gvisor.so"
-internal const val GVISOR_TCP_BUFFER_SIZE_BYTES = 4 * 1024 * 1024
+internal const val SING_TUN2SOCKS_EXECUTABLE_NAME = "libsing-tun2socks.so"
 
 data class Tun2SocksConfig(
     val socksServerAddress: String,
     val mtu: Int = 1500,
     val enableUdpRelay: Boolean = true,
     val socketPath: String,
+    val inet4Address: String = "172.19.0.1/30",
+    val inet6Address: String? = null,
 )
 
-internal fun buildGvisorTun2SocksCommand(
+internal fun buildSingTun2SocksCommand(
     executable: File,
     config: Tun2SocksConfig,
 ): List<String> {
-    require(config.enableUdpRelay) { "gVisor tun2socks requires UDP relay enabled." }
-    return listOf(
-        executable.absolutePath,
-        "--device",
-        "socketfd://${config.socketPath}",
-        "--proxy",
-        "socks5://${config.socksServerAddress}",
-        "--mtu",
-        config.mtu.toString(),
-        "--loglevel",
-        "warning",
-        "--tcp-auto-tuning",
-        "--tcp-sndbuf",
-        GVISOR_TCP_BUFFER_SIZE_BYTES.toString(),
-        "--tcp-rcvbuf",
-        GVISOR_TCP_BUFFER_SIZE_BYTES.toString(),
-        "--udp-timeout",
-        "30s",
-    )
+    require(config.enableUdpRelay) { "sing-tun2socks requires UDP relay enabled." }
+    return buildList {
+        addAll(
+            listOf(
+                executable.absolutePath,
+                "--device",
+                "socketfd://${config.socketPath}",
+                "--proxy",
+                "socks5://${config.socksServerAddress}",
+                "--mtu",
+                config.mtu.toString(),
+                "--stack",
+                "system",
+                "--inet4-address",
+                config.inet4Address,
+                "--udp-timeout",
+                "30s",
+            ),
+        )
+        config.inet6Address?.takeIf(String::isNotBlank)?.let { address ->
+            add("--inet6-address")
+            add(address)
+        }
+    }
 }
 
 class Tun2SocksRunner(
@@ -59,7 +65,7 @@ class Tun2SocksRunner(
         val executable = findExecutable()
             ?: error("tun2socks executable was not found in nativeLibraryDir.")
 
-        val command = buildGvisorTun2SocksCommand(executable, config)
+        val command = buildSingTun2SocksCommand(executable, config)
         guard = Guard(
             command = command,
             workingDirectory = context.noBackupFilesDir,
@@ -86,7 +92,7 @@ class Tun2SocksRunner(
         current.stop()
     }
 
-    private inner class Guard(
+    private class Guard(
         private val command: List<String>,
         private val workingDirectory: File,
         private val onRestart: () -> Unit,
@@ -205,7 +211,7 @@ class Tun2SocksRunner(
     private fun findExecutable(): File? {
         val libDir = File(context.applicationInfo.nativeLibraryDir)
         val candidates = listOf(
-            File(libDir, GVISOR_EXECUTABLE_NAME),
+            File(libDir, SING_TUN2SOCKS_EXECUTABLE_NAME),
         )
         return candidates.firstOrNull(File::exists)
     }

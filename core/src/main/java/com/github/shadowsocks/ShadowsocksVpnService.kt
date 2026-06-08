@@ -84,6 +84,7 @@ class ShadowsocksVpnService : VpnService() {
                 mtu = VPN_MTU,
                 enableUdpRelay = true,
                 socketPath = socketPath,
+                inet6Address = if (profile.ipv6) "$PRIVATE_VLAN6_CLIENT/$PRIVATE_VLAN6_PREFIX_LENGTH" else null,
             )
         }
 
@@ -419,7 +420,7 @@ class ShadowsocksVpnService : VpnService() {
             val tun = buildTunnel(profile)
             val sockPath = File(noBackupFilesDir, "sock_path").absolutePath
             vpnInterface = tun
-            val tun2SocksResult = tun2SocksRunner.start(
+            tun2SocksRunner.start(
                 config = tun2SocksConfig(profile, sockPath),
                 onRestart = {
                     runBlocking {
@@ -432,9 +433,7 @@ class ShadowsocksVpnService : VpnService() {
                     }
                 },
             )
-            tun2SocksResult.exceptionOrNull()?.let { error ->
-                throw error
-            }
+                .getOrThrow()
             runBlocking {
                 sendTunFileDescriptor(tun.fileDescriptor, sockPath)
             }
@@ -475,35 +474,38 @@ class ShadowsocksVpnService : VpnService() {
                 .lineSequence()
                 .map(String::trim)
                 .filter(String::isNotBlank)
-                .filterNot { it == packageName }
                 .distinct()
                 .toList()
             var allowedApplications = 0
+            var ownPackageAllowed = false
             packages.forEach { packageName ->
                 try {
                     if (profile.bypass) {
-                        builder.addDisallowedApplication(packageName)
+                        if (packageName != this.packageName) {
+                            builder.addDisallowedApplication(packageName)
+                        }
                     } else {
                         builder.addAllowedApplication(packageName)
                         allowedApplications += 1
+                        if (packageName == this.packageName) ownPackageAllowed = true
                     }
                 } catch (_: PackageManager.NameNotFoundException) {
                     Unit
                 }
             }
             if (profile.bypass) {
-                builder.addDisallowedApplicationIfInstalled(this.packageName)
+                Unit
             } else if (allowedApplications == 0) {
                 error("Per-app proxy is enabled, but no selected applications are installed.")
+            } else if (!ownPackageAllowed) {
+                builder.addAllowedApplicationIfInstalled(this.packageName)
             }
-        } else {
-            builder.addDisallowedApplicationIfInstalled(this.packageName)
         }
     }
 
-    private fun Builder.addDisallowedApplicationIfInstalled(packageName: String) {
+    private fun Builder.addAllowedApplicationIfInstalled(packageName: String) {
         try {
-            addDisallowedApplication(packageName)
+            addAllowedApplication(packageName)
         } catch (_: PackageManager.NameNotFoundException) {
             Unit
         }

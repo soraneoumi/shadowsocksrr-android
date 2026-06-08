@@ -6,8 +6,9 @@ This repository uses and references open source Android, Kotlin, and network run
 
 | Component | License | Notes |
 | --- | --- | --- |
-| tun2socks-gvisor | MIT | Referenced local native build component. |
-| gVisor | Apache-2.0 | Used by tun2socks-gvisor. |
+| sing-tun | GPL-3.0-or-later | Referenced local native TUN stack component. |
+| sing | GPL-3.0-or-later | Used by the local sing-tun2socks wrapper. |
+| sing-tun2socks wrapper | GPL-3.0-or-later | Local native build component. |
 | ssrr-local private runtime | Not published here | `libssrr-local.so` and related private runtime artifacts are intentionally excluded from this public repository. |
 
 ## Direct Gradle Plugins And Dependencies

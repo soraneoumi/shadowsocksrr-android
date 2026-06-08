@@ -36,7 +36,7 @@ internal fun buildSingTun2SocksCommand(
                 "--mtu",
                 config.mtu.toString(),
                 "--stack",
-                "gvisor",
+                "system",
                 "--inet4-address",
                 config.inet4Address,
                 "--udp-timeout",

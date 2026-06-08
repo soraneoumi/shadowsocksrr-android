@@ -128,7 +128,7 @@ class ShadowsocksVpnServiceTest {
     }
 
     @Test
-    fun tun2SocksConfigBuildsGvisorProxyEndpoint() {
+    fun tun2SocksConfigBuildsSingTunProxyEndpoint() {
         val profile = ProfileEntity(
             localPort = 12000,
             ipv6 = true,
@@ -140,7 +140,7 @@ class ShadowsocksVpnServiceTest {
         )
 
         assertEquals("127.0.0.1:12000", config.socksServerAddress)
-        assertEquals(1500, config.mtu)
+        assertEquals(9000, config.mtu)
         assertTrue(config.enableUdpRelay)
         assertEquals("/tmp/tun.sock", config.socketPath)
     }

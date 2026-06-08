@@ -47,7 +47,7 @@ class ShadowsocksVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.github.shadowsocks.action.START"
         const val ACTION_STOP = "com.github.shadowsocks.action.STOP"
-        private const val VPN_MTU = 1500
+        private const val VPN_MTU = 9000
         private const val PRIVATE_VLAN4_CLIENT = "172.19.0.1"
         private const val PRIVATE_VLAN4_PREFIX_LENGTH = 30
         private const val PRIVATE_VLAN6_CLIENT = "fdfe:dcba:9876::1"

@@ -8,7 +8,7 @@ Kotlin编写的现代（误）SSRR安卓客户端
 本客户端仅包含UI部分代码，不包含协议运行时二进制。完整运行时由以下外部二进制提供：
 
 - `libssrr-local.so`
-- `libtun2socks-gvisor.so`
+- `libsing-tun2socks.so`
 
 因不包含私有二进制，本项目不能直接开箱使用。
 
@@ -36,7 +36,7 @@ This project uses the following open source libraries and references:
 - [Material Components for Android](https://github.com/material-components/material-components-android) for Material Design UI components.
 - [barcodescanner](https://github.com/dm77/barcodescanner), an Android wrapper around [ZXing](https://github.com/zxing/zxing), for QR code scanning.
 - [Robolectric](https://github.com/robolectric/robolectric), [JUnit 4](https://github.com/junit-team/junit4), [AndroidX Test](https://github.com/android/android-test), and [Espresso](https://github.com/android/android-test) for local and instrumentation testing.
-- [tun2socks-gvisor](https://github.com/xjasonlyu/tun2socks) and [gVisor](https://github.com/google/gvisor) as TUN forwarding/runtime references.
+- [sing-tun](https://github.com/SagerNet/sing-tun) and [sing](https://github.com/SagerNet/sing) as TUN forwarding/runtime references.
 
 ## License
 
@@ -59,16 +59,12 @@ The project-level GPL notice applies to the source code in this repository. Thir
 ### MIT References And Test Dependencies
 
 - Robolectric.
-- tun2socks-gvisor is a local native runtime reference; its generated binary is not committed here.
-
-### Apache-2.0 Runtime Reference
-
-- gVisor is referenced through the local `tun2socks-gvisor` runtime integration; no gVisor artifact is declared as a Gradle dependency in this repository.
+- sing-tun and the local sing-tun2socks wrapper are local native runtime references; generated binaries are not committed here.
 
 ### EPL-1.0 Test Dependency
 
 - JUnit 4, used for tests.
 
-Declared dependency license information was checked against direct Gradle plugin/dependency declarations and Maven POM/project license metadata. Runtime references are listed separately from direct Gradle dependencies. Runtime binaries for `libssrr-local.so` and `libtun2socks-gvisor.so` are not committed here.
+Declared dependency license information was checked against direct Gradle plugin/dependency declarations and Maven POM/project license metadata. Runtime references are listed separately from direct Gradle dependencies. Runtime binaries for `libssrr-local.so` and `libsing-tun2socks.so` are not committed here.
 
 Third-party and upstream notices are listed in `THIRD_PARTY_NOTICES.md`.

@@ -15,4 +15,4 @@ local.properties
 *.key
 release-signing.properties
 **/libssrr-local.so
-**/libtun2socks-gvisor.so
+**/libsing-tun2socks.so

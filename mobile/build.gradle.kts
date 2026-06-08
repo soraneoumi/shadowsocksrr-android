@@ -83,7 +83,7 @@ android {
         jniLibs {
             keepDebugSymbols += setOf(
                 "**/libssrr-local.so",
-                "**/libtun2socks-gvisor.so",
+                "**/libsing-tun2socks.so",
             )
             useLegacyPackaging = true
         }

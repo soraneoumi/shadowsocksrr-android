@@ -143,6 +143,18 @@ class ShadowsocksVpnServiceTest {
         assertEquals(9000, config.mtu)
         assertTrue(config.enableUdpRelay)
         assertEquals("/tmp/tun.sock", config.socketPath)
+        assertEquals("system", config.stack)
+    }
+
+    @Test
+    fun tun2SocksConfigUsesConfiguredStack() {
+        val config = ShadowsocksVpnService.tun2SocksConfig(
+            profile = ProfileEntity(),
+            socketPath = "/tmp/tun.sock",
+            stack = "mixed",
+        )
+
+        assertEquals("mixed", config.stack)
     }
 
     @Test

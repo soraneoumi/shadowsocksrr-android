@@ -45,4 +45,16 @@
         <item>gfwlist</item>
         <item>custom</item>
     </string-array>
+
+    <string-array name="sing_tun_stack_entry">
+        <item>system</item>
+        <item>gvisor</item>
+        <item>mixed</item>
+    </string-array>
+
+    <string-array name="sing_tun_stack_value">
+        <item>system</item>
+        <item>gvisor</item>
+        <item>mixed</item>
+    </string-array>
 </resources>

@@ -35,6 +35,34 @@ class Tun2SocksRunnerTest {
         assertFalse(command.contains("--socks5-udp"))
     }
 
+    @Test
+    fun singTunCommandSupportsConfiguredStacks() {
+        listOf("system", "gvisor", "mixed").forEach { stack ->
+            val command = buildSingTun2SocksCommand(
+                executable = File("/data/app/libsing-tun2socks.so"),
+                config = Tun2SocksConfig(
+                    socksServerAddress = "127.0.0.1:1080",
+                    socketPath = "/data/user/0/app/no_backup/sock_path",
+                    stack = stack,
+                ),
+            )
+
+            assertArgumentValue(command, "--stack", stack)
+        }
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun singTunCommandRejectsUnsupportedStack() {
+        buildSingTun2SocksCommand(
+            executable = File("/data/app/libsing-tun2socks.so"),
+            config = Tun2SocksConfig(
+                socksServerAddress = "127.0.0.1:1080",
+                socketPath = "/data/user/0/app/no_backup/sock_path",
+                stack = "userspace",
+            ),
+        )
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun singTunCommandRejectsDisabledUdpRelay() {
         buildSingTun2SocksCommand(

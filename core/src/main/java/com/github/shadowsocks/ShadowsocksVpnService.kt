@@ -78,12 +78,14 @@ class ShadowsocksVpnService : VpnService() {
         internal fun tun2SocksConfig(
             profile: ProfileEntity,
             socketPath: String,
+            stack: String = AppSettingsStore.DEFAULT_SING_TUN_STACK,
         ): Tun2SocksConfig {
             return Tun2SocksConfig(
                 socksServerAddress = "127.0.0.1:${profile.localPort}",
                 mtu = VPN_MTU,
                 enableUdpRelay = true,
                 socketPath = socketPath,
+                stack = stack,
                 inet6Address = if (profile.ipv6) "$PRIVATE_VLAN6_CLIENT/$PRIVATE_VLAN6_PREFIX_LENGTH" else null,
             )
         }
@@ -421,7 +423,11 @@ class ShadowsocksVpnService : VpnService() {
             val sockPath = File(noBackupFilesDir, "sock_path").absolutePath
             vpnInterface = tun
             tun2SocksRunner.start(
-                config = tun2SocksConfig(profile, sockPath),
+                config = tun2SocksConfig(
+                    profile = profile,
+                    socketPath = sockPath,
+                    stack = AppServices.appSettingsStore.readSingTunStackBlocking(),
+                ),
                 onRestart = {
                     runBlocking {
                         sendTunFileDescriptor(tun.fileDescriptor, sockPath)

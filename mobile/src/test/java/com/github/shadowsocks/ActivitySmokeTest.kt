@@ -236,6 +236,18 @@ class ActivitySmokeTest {
     }
 
     @Test
+    fun settingsShowsSingTunStackOptions() {
+        val activity = Robolectric.buildActivity(Shadowsocks::class.java).setup().get()
+        val settings = activity.supportFragmentManager.findFragmentById(R.id.settings_container) as ShadowsocksSettings
+
+        val stack = settings.findPreference<DropDownPreference>("singTunStack")
+
+        assertNotNull(stack)
+        assertEquals(listOf("system", "gvisor", "mixed"), stack!!.entries.map(CharSequence::toString))
+        assertEquals(listOf("system", "gvisor", "mixed"), stack.entryValues.map(CharSequence::toString))
+    }
+
+    @Test
     fun appManagerApplyAllCopiesPerAppSettingsToEveryProfile() {
         AppServices.profileRepository.addProfile(
             ProfileEntity(

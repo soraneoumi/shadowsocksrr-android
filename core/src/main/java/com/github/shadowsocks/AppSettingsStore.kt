@@ -14,11 +14,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 data class AppSettings(
     val autoConnect: Boolean = false,
+    val singTunStack: String = AppSettingsStore.DEFAULT_SING_TUN_STACK,
     val chinaIpv4RouteUrl: String = "",
     val chinaIpv6RouteUrl: String = "",
     val gfwListUrl: String = "",
@@ -27,32 +29,47 @@ data class AppSettings(
 
 class AppSettingsStore(
     private val application: Application,
+    private val preferencesFileName: String = "app_settings.preferences_pb",
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         scope = scope,
-        produceFile = { application.filesDir.resolve("app_settings.preferences_pb") },
+        produceFile = { application.filesDir.resolve(preferencesFileName) },
     )
     private val autoConnectKey = booleanPreferencesKey("auto_connect")
+    private val singTunStackKey = stringPreferencesKey("sing_tun_stack")
     private val chinaIpv4RouteUrlKey = stringPreferencesKey("china_ipv4_route_url")
     private val chinaIpv6RouteUrlKey = stringPreferencesKey("china_ipv6_route_url")
     private val gfwListUrlKey = stringPreferencesKey("gfwlist_url")
     private val customAclUrlKey = stringPreferencesKey("custom_acl_url")
+    @Volatile
+    private var pendingSingTunStack: String? = null
     private val stateFlow = MutableStateFlow(AppSettings())
     val state: StateFlow<AppSettings> = stateFlow.asStateFlow()
 
     init {
         scope.launch {
             val prefs = store.data.first()
-            stateFlow.value = importLegacyIfNeeded(
+            val loaded = importLegacyIfNeeded(
                 AppSettings(
                     autoConnect = prefs[autoConnectKey] ?: false,
+                    singTunStack = sanitizeSingTunStack(prefs[singTunStackKey]),
                     chinaIpv4RouteUrl = prefs[chinaIpv4RouteUrlKey].orEmpty(),
                     chinaIpv6RouteUrl = prefs[chinaIpv6RouteUrlKey].orEmpty(),
                     gfwListUrl = prefs[gfwListUrlKey].orEmpty(),
                     customAclUrl = prefs[customAclUrlKey].orEmpty(),
                 ),
             )
+            stateFlow.update { pendingSingTunStack?.let { loaded.copy(singTunStack = it) } ?: loaded }
+        }
+    }
+
+    fun setSingTunStack(stack: String) {
+        val value = sanitizeSingTunStack(stack)
+        pendingSingTunStack = value
+        stateFlow.value = stateFlow.value.copy(singTunStack = value)
+        scope.launch {
+            store.edit { prefs -> prefs[singTunStackKey] = value }
         }
     }
 
@@ -66,6 +83,13 @@ class AppSettingsStore(
     fun readAutoConnectBlocking(): Boolean {
         return runBlocking(Dispatchers.IO) {
             store.data.first()[autoConnectKey] ?: readLegacyAutoConnect() ?: false
+        }
+    }
+
+    fun readSingTunStackBlocking(): String {
+        pendingSingTunStack?.let { return it }
+        return runBlocking(Dispatchers.IO) {
+            sanitizeSingTunStack(store.data.first()[singTunStackKey])
         }
     }
 
@@ -125,5 +149,14 @@ class AppSettingsStore(
             }
         }
         return null
+    }
+
+    private fun sanitizeSingTunStack(stack: String?): String {
+        return stack?.takeIf { it in SUPPORTED_SING_TUN_STACKS } ?: DEFAULT_SING_TUN_STACK
+    }
+
+    companion object {
+        const val DEFAULT_SING_TUN_STACK = "system"
+        val SUPPORTED_SING_TUN_STACKS = setOf("system", "gvisor", "mixed")
     }
 }

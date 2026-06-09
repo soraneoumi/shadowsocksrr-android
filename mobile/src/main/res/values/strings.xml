@@ -50,6 +50,7 @@
   <string name="auto_connect_summary">Enable ShadowsocksR on startup</string>
   <string name="udp_dns">UDP Forwarding</string>
   <string name="udp_dns_summary">Forward UDP packets to remote</string>
+  <string name="sing_tun_stack">sing-tun Stack</string>
   <string name="dns">DNS</string>
   <string name="dns_summary">The DNS server you want to use to resolve special domain,e.g. 8.8.8.8:53</string>
   <string name="china_dns">China DNS</string>

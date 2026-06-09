@@ -97,6 +97,13 @@
                 android:persistent="false"
                 android:summary="@string/udp_dns_summary"
                 android:title="@string/udp_dns"/>
+        <com.github.shadowsocks.preferences.DropDownPreference
+                android:key="singTunStack"
+                android:persistent="false"
+                android:entries="@array/sing_tun_stack_entry"
+                android:entryValues="@array/sing_tun_stack_value"
+                android:summary="%s"
+                android:title="@string/sing_tun_stack"/>
         <com.github.shadowsocks.preferences.SummaryEditTextPreference
                         android:key="china_dns"
                         android:persistent="false"

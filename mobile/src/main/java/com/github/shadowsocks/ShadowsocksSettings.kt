@@ -46,6 +46,10 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             entries = resources.getStringArray(R.array.route_entry)
             entryValues = SupportedOptions.routes.toTypedArray()
         }
+        findPreference<DropDownPreference>("singTunStack")?.apply {
+            entries = resources.getStringArray(R.array.sing_tun_stack_entry)
+            entryValues = resources.getStringArray(R.array.sing_tun_stack_value)
+        }
     }
 
     private fun bindProfile(profile: ProfileEntity) {
@@ -103,6 +107,10 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
 
     private fun bindAppSettings(settings: AppSettings) {
         findPreference<SwitchPreferenceCompat>("isAutoConnect")?.isChecked = settings.autoConnect
+        findPreference<DropDownPreference>("singTunStack")?.apply {
+            value = settings.singTunStack
+            summary = settings.singTunStack
+        }
         findPreference<SummaryEditTextPreference>("acl_file_url")?.apply {
             text = settings.customAclUrl
         }
@@ -270,6 +278,12 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
         }
         findPreference<SwitchPreferenceCompat>("isAutoConnect")?.setOnPreferenceChangeListener { _, newValue ->
             AppServices.appSettingsStore.setAutoConnect(newValue as Boolean)
+            true
+        }
+        findPreference<DropDownPreference>("singTunStack")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString().orEmpty()
+            AppServices.appSettingsStore.setSingTunStack(value)
+            preference.summary = AppServices.appSettingsStore.state.value.singTunStack
             true
         }
         findPreference<SummaryEditTextPreference>("acl_file_url")?.setOnPreferenceChangeListener {

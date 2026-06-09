@@ -43,6 +43,7 @@
   <string name="auto_connect_summary">在裝置啟動時啟用 ShadowsocksR</string>
   <string name="udp_dns">UDP 轉送</string>
   <string name="udp_dns_summary">向遠端轉送 UDP 封包</string>
+  <string name="sing_tun_stack">sing-tun Stack</string>
   <string name="dns">DNS</string>
   <string name="dns_summary">用於解析特殊網域名稱的 DNS，如 8.8.8.8:53</string>
   <string name="china_dns">China DNS</string>

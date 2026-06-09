@@ -16,6 +16,7 @@ data class Tun2SocksConfig(
     val mtu: Int = 1500,
     val enableUdpRelay: Boolean = true,
     val socketPath: String,
+    val stack: String = "system",
     val inet4Address: String = "172.19.0.1/30",
     val inet6Address: String? = null,
 )
@@ -25,6 +26,7 @@ internal fun buildSingTun2SocksCommand(
     config: Tun2SocksConfig,
 ): List<String> {
     require(config.enableUdpRelay) { "sing-tun2socks requires UDP relay enabled." }
+    require(config.stack in SUPPORTED_STACKS) { "Unsupported sing-tun stack: ${config.stack}" }
     return buildList {
         addAll(
             listOf(
@@ -36,7 +38,7 @@ internal fun buildSingTun2SocksCommand(
                 "--mtu",
                 config.mtu.toString(),
                 "--stack",
-                "system",
+                config.stack,
                 "--inet4-address",
                 config.inet4Address,
                 "--udp-timeout",
@@ -49,6 +51,8 @@ internal fun buildSingTun2SocksCommand(
         }
     }
 }
+
+private val SUPPORTED_STACKS = setOf("system", "gvisor", "mixed")
 
 class Tun2SocksRunner(
     private val context: Context,

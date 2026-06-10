@@ -6,8 +6,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.LinkProperties
-import android.net.LocalSocket
-import android.net.LocalSocketAddress
 import android.net.Network
 import android.net.VpnService
 import android.os.Build
@@ -35,8 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.io.FileDescriptor
-import java.io.IOException
 import java.net.Inet4Address
 import java.net.Inet6Address
 import java.net.InetAddress
@@ -47,7 +43,6 @@ class ShadowsocksVpnService : VpnService() {
     companion object {
         const val ACTION_START = "com.github.shadowsocks.action.START"
         const val ACTION_STOP = "com.github.shadowsocks.action.STOP"
-        private const val VPN_MTU = 9000
         private const val PRIVATE_VLAN4_CLIENT = "172.19.0.1"
         private const val PRIVATE_VLAN4_PREFIX_LENGTH = 30
         private const val PRIVATE_VLAN6_CLIENT = "fdfe:dcba:9876::1"
@@ -77,15 +72,12 @@ class ShadowsocksVpnService : VpnService() {
 
         internal fun tun2SocksConfig(
             profile: ProfileEntity,
-            socketPath: String,
-            stack: String = AppSettingsStore.DEFAULT_SING_TUN_STACK,
+            vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
         ): Tun2SocksConfig {
             return Tun2SocksConfig(
                 socksServerAddress = "127.0.0.1:${profile.localPort}",
-                mtu = VPN_MTU,
+                mtu = vpnMtu,
                 enableUdpRelay = true,
-                socketPath = socketPath,
-                stack = stack,
                 inet6Address = if (profile.ipv6) "$PRIVATE_VLAN6_CLIENT/$PRIVATE_VLAN6_PREFIX_LENGTH" else null,
             )
         }
@@ -118,6 +110,18 @@ class ShadowsocksVpnService : VpnService() {
                 }
             }
             return routes
+        }
+
+        internal fun vpnDnsEndpoint(profile: ProfileEntity, routeMode: RouteMode): DnsEndpoint {
+            return when (routeMode) {
+                RouteMode.ALL_PROXY,
+                RouteMode.CUSTOM,
+                -> parsePrimaryDnsEndpoint(profile.dns)
+                RouteMode.BYPASS_PRIVATE,
+                RouteMode.BYPASS_CN,
+                RouteMode.PROXY_GFW,
+                -> parseChinaDnsEndpoint(profile.chinaDns)
+            }
         }
 
         private fun parseRouteSpec(cidr: String): VpnRouteSpec? {
@@ -419,20 +423,15 @@ class ShadowsocksVpnService : VpnService() {
 
     private fun establishVpn(profile: ProfileEntity, generation: Int) {
         try {
-            val tun = buildTunnel(profile)
-            val sockPath = File(noBackupFilesDir, "sock_path").absolutePath
+            val vpnMtu = AppServices.appSettingsStore.readVpnMtuBlocking()
+            val tun = buildTunnel(profile, vpnMtu)
             vpnInterface = tun
             tun2SocksRunner.start(
                 config = tun2SocksConfig(
                     profile = profile,
-                    socketPath = sockPath,
-                    stack = AppServices.appSettingsStore.readSingTunStackBlocking(),
+                    vpnMtu = vpnMtu,
                 ),
-                onRestart = {
-                    runBlocking {
-                        sendTunFileDescriptor(tun.fileDescriptor, sockPath)
-                    }
-                },
+                tunFileDescriptor = tun.fileDescriptor,
                 onFatal = { error ->
                     scope.launch {
                         failRunningTunnel(profile, error, generation)
@@ -440,19 +439,16 @@ class ShadowsocksVpnService : VpnService() {
                 },
             )
                 .getOrThrow()
-            runBlocking {
-                sendTunFileDescriptor(tun.fileDescriptor, sockPath)
-            }
         } catch (error: Throwable) {
             closeVpnStack()
             throw error
         }
     }
 
-    private fun buildTunnel(profile: ProfileEntity): ParcelFileDescriptor {
+    private fun buildTunnel(profile: ProfileEntity, vpnMtu: Int): ParcelFileDescriptor {
         val builder = Builder()
             .setSession(profile.name.ifBlank { "shadowsocks R" })
-            .setMtu(VPN_MTU)
+            .setMtu(vpnMtu)
             .addAddress(PRIVATE_VLAN4_CLIENT, PRIVATE_VLAN4_PREFIX_LENGTH)
 
         if (profile.ipv6) {
@@ -461,14 +457,15 @@ class ShadowsocksVpnService : VpnService() {
 
         applyAppSelection(builder, profile)
 
+        val routeMode = RouteMode.fromValue(profile.route)
         vpnRouteSpecs(
-            routeMode = RouteMode.fromValue(profile.route),
+            routeMode = routeMode,
             ipv6 = profile.ipv6,
             publicIpv4Routes = loadVpnPublicIpv4Routes(),
         ).forEach { route ->
             builder.addRoute(route.address, route.prefixLength)
         }
-        addProfileDnsServer(builder, profile)
+        addProfileDnsServer(builder, profile, routeMode)
 
         return builder.establish()
             ?: error("Failed to establish VPN interface.")
@@ -530,8 +527,8 @@ class ShadowsocksVpnService : VpnService() {
         )
     }
 
-    private fun addProfileDnsServer(builder: Builder, profile: ProfileEntity) {
-        val endpoint = parsePrimaryDnsEndpoint(profile.dns)
+    private fun addProfileDnsServer(builder: Builder, profile: ProfileEntity, routeMode: RouteMode) {
+        val endpoint = vpnDnsEndpoint(profile, routeMode)
         val address = InetAddress.getByName(endpoint.host)
         builder.addDnsServer(address)
         when (address) {
@@ -570,25 +567,6 @@ class ShadowsocksVpnService : VpnService() {
             ),
         )
         stopRuntime(stopSelf = true)
-    }
-
-    private suspend fun sendTunFileDescriptor(fileDescriptor: FileDescriptor, socketPath: String) {
-        var tries = 0
-        while (true) {
-            try {
-                delay(50L shl tries)
-                LocalSocket().use { socket ->
-                    socket.connect(LocalSocketAddress(socketPath, LocalSocketAddress.Namespace.FILESYSTEM))
-                    socket.setFileDescriptorsForSend(arrayOf(fileDescriptor))
-                    socket.outputStream.write(42)
-                    socket.outputStream.flush()
-                }
-                return
-            } catch (error: IOException) {
-                if (tries >= 5) throw error
-                tries += 1
-            }
-        }
     }
 
     private fun publishTunnelState(state: TunnelState) {

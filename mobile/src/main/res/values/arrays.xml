@@ -46,15 +46,14 @@
         <item>custom</item>
     </string-array>
 
-    <string-array name="sing_tun_stack_entry">
-        <item>system</item>
-        <item>gvisor</item>
-        <item>mixed</item>
+    <string-array name="vpn_mtu_entry">
+        <item>1500</item>
+        <item>9000</item>
     </string-array>
 
-    <string-array name="sing_tun_stack_value">
-        <item>system</item>
-        <item>gvisor</item>
-        <item>mixed</item>
+    <string-array name="vpn_mtu_value">
+        <item>1500</item>
+        <item>9000</item>
     </string-array>
+
 </resources>

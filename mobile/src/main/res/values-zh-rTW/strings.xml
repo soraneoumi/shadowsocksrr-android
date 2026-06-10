@@ -23,6 +23,7 @@
   <string name="feature_cat">功能設定</string>
   <string name="ipv6">IPv6 路由</string>
   <string name="ipv6_summary">向遠端重新導向 IPv6 流量</string>
+  <string name="vpn_mtu">VPN MTU</string>
   <string name="route_list">路由</string>
   <string-array name="route_entry">
     <item>全部</item>
@@ -43,7 +44,6 @@
   <string name="auto_connect_summary">在裝置啟動時啟用 ShadowsocksR</string>
   <string name="udp_dns">UDP 轉送</string>
   <string name="udp_dns_summary">向遠端轉送 UDP 封包</string>
-  <string name="sing_tun_stack">sing-tun Stack</string>
   <string name="dns">DNS</string>
   <string name="dns_summary">用於解析特殊網域名稱的 DNS，如 8.8.8.8:53</string>
   <string name="china_dns">China DNS</string>

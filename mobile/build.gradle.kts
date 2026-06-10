@@ -15,7 +15,7 @@ val releaseSigningProperties = Properties().apply {
         releaseSigningPropertiesFile.inputStream().use { load(it) }
     }
 }
-val appVersionName = "4.1.0"
+val appVersionName = "4.1.1"
 val releaseAbiFilters = listOf("arm64-v8a")
 val releaseApkBaseName = "shadowsocksrr-android"
 
@@ -31,7 +31,7 @@ android {
         applicationId = "in.zhaoj.shadowsocksrr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 410
+        versionCode = 411
         versionName = appVersionName
         ndk {
             abiFilters += releaseAbiFilters
@@ -83,7 +83,8 @@ android {
         jniLibs {
             keepDebugSymbols += setOf(
                 "**/libssrr-local.so",
-                "**/libsing-tun2socks.so",
+                "**/libhev-socks5-tunnel.so",
+                "**/libhev-jni.so",
             )
             useLegacyPackaging = true
         }

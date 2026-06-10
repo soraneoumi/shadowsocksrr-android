@@ -27,24 +27,18 @@ class AppSettingsStoreTest {
     }
 
     @Test
-    fun storesSingTunStackPreference() {
+    fun normalizesVpnMtuToSupportedValues() = runBlocking {
         val application = ApplicationProvider.getApplicationContext<Application>()
-        val store = AppSettingsStore(application, "app_settings_sing_tun_stack.preferences_pb")
+        val store = AppSettingsStore(application, "app_settings_vpn_mtu.preferences_pb")
+        delay(200)
 
-        store.setSingTunStack("mixed")
-
-        assertEquals("mixed", store.state.value.singTunStack)
-        assertEquals("mixed", store.readSingTunStackBlocking())
+        assertEquals(9000, store.state.value.vpnMtu)
+        store.setVpnMtu(1500)
+        assertEquals(1500, store.state.value.vpnMtu)
+        assertEquals(1500, store.readVpnMtuBlocking())
+        store.setVpnMtu(2000)
+        assertEquals(9000, store.state.value.vpnMtu)
+        assertEquals(9000, store.readVpnMtuBlocking())
     }
 
-    @Test
-    fun fallsBackToSystemForUnsupportedSingTunStack() {
-        val application = ApplicationProvider.getApplicationContext<Application>()
-        val store = AppSettingsStore(application, "app_settings_invalid_sing_tun_stack.preferences_pb")
-
-        store.setSingTunStack("userspace")
-
-        assertEquals("system", store.state.value.singTunStack)
-        assertEquals("system", store.readSingTunStackBlocking())
-    }
 }

@@ -6,9 +6,8 @@ This repository uses and references open source Android, Kotlin, and network run
 
 | Component | License | Notes |
 | --- | --- | --- |
-| sing-tun | GPL-3.0-or-later | Referenced local native TUN stack component. |
-| sing | GPL-3.0-or-later | Used by the local sing-tun2socks wrapper. |
-| sing-tun2socks wrapper | GPL-3.0-or-later | Local native build component. |
+| hev-socks5-tunnel | MIT | Built from upstream GitHub source as the native TUN forwarding runtime. |
+| hev JNI bridge | GPL-3.0-or-later | Local JNI bridge code in this repository. |
 | ssrr-local private runtime | Not published here | `libssrr-local.so` and related private runtime artifacts are intentionally excluded from this public repository. |
 
 ## Direct Gradle Plugins And Dependencies

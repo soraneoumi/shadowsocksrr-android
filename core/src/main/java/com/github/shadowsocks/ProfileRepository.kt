@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
 
 interface ProfileRepository {
@@ -147,14 +148,20 @@ class RoomProfileRepository(
     override fun importProfiles(raw: CharSequence): List<ProfileEntity> {
         val decoded = SsrUrlCodec.decodeProfiles(raw)
         if (decoded.isEmpty()) return emptyList()
-        val created = decoded.map { sanitize(it.copy(id = nextId.getAndIncrement())) }
-        profilesState.update { it + created }
-        val selected = created.last()
+        val merged = mergeImportedProfiles(
+            existingProfiles = profilesState.value,
+            decodedProfiles = decoded,
+            firstNewId = nextId.get(),
+            sanitize = ::sanitize,
+        )
+        nextId.set(merged.nextId)
+        profilesState.value = merged.allProfiles
+        val selected = merged.importedProfiles.last()
         selectProfileInternal(selected.id, persistSelection = true)
         scope.launch {
-            database.profileDao().upsertAll(created.map(ProfileEntity::toRecord))
+            database.profileDao().upsertAll(merged.importedProfiles.map(ProfileEntity::toRecord))
         }
-        return created
+        return merged.importedProfiles
     }
 
     override fun exportProfiles(): String {
@@ -263,3 +270,105 @@ private fun ProfileEntity.toRecord(): ProfileRecord {
         auth = auth,
     )
 }
+
+internal fun findImportedProfileMatch(
+    existingProfiles: List<ProfileEntity>,
+    imported: ProfileEntity,
+    consumedMatchIds: Set<Int> = emptySet(),
+): ProfileEntity? {
+    val candidates = existingProfiles.asSequence().filter { it.id !in consumedMatchIds }
+    return candidates.firstOrNull { it.hasSameSsrEndpoint(imported) }
+        ?: existingProfiles.asSequence()
+            .filter { it.id !in consumedMatchIds }
+            .firstOrNull { it.hasSameSubscriptionProfileKey(imported) }
+}
+
+internal data class ImportedProfilesMerge(
+    val allProfiles: List<ProfileEntity>,
+    val importedProfiles: List<ProfileEntity>,
+    val nextId: Int,
+)
+
+internal fun mergeImportedProfiles(
+    existingProfiles: List<ProfileEntity>,
+    decodedProfiles: List<ProfileEntity>,
+    firstNewId: Int,
+    sanitize: (ProfileEntity) -> ProfileEntity = { it },
+): ImportedProfilesMerge {
+    var nextId = firstNewId
+    val updatedProfiles = existingProfiles.toMutableList()
+    val consumedMatchIds = mutableSetOf<Int>()
+    val imported = decodedProfiles.map { profile ->
+        val sanitized = sanitize(profile)
+        val existing = findImportedProfileMatch(updatedProfiles, sanitized, consumedMatchIds)
+        val importedProfile = if (existing == null) {
+            sanitize(sanitized.copy(id = nextId++))
+        } else {
+            consumedMatchIds += existing.id
+            sanitize(sanitized.withInheritedLocalProfileSettings(existing))
+        }
+        val existingIndex = updatedProfiles.indexOfFirst { it.id == importedProfile.id }
+        if (existingIndex >= 0) {
+            updatedProfiles[existingIndex] = importedProfile
+        } else {
+            updatedProfiles += importedProfile
+        }
+        importedProfile
+    }
+    return ImportedProfilesMerge(
+        allProfiles = updatedProfiles,
+        importedProfiles = imported,
+        nextId = nextId,
+    )
+}
+
+internal fun ProfileEntity.withInheritedLocalProfileSettings(existing: ProfileEntity): ProfileEntity {
+    return copy(
+        id = existing.id,
+        localPort = existing.localPort,
+        route = existing.route,
+        proxyApps = existing.proxyApps,
+        bypass = existing.bypass,
+        udpdns = existing.udpdns,
+        dns = existing.dns,
+        chinaDns = existing.chinaDns,
+        ipv6 = existing.ipv6,
+        individual = existing.individual,
+        tx = existing.tx,
+        rx = existing.rx,
+        elapsed = existing.elapsed,
+        date = existing.date,
+        userOrder = existing.userOrder,
+        auth = existing.auth,
+    )
+}
+
+private fun ProfileEntity.hasSameSsrEndpoint(other: ProfileEntity): Boolean {
+    return normalizedHost() == other.normalizedHost() &&
+        remotePort == other.remotePort &&
+        method.normalizedOption() == other.method.normalizedOption() &&
+        protocol.normalizedOption() == other.protocol.normalizedOption() &&
+        protocolParam == other.protocolParam &&
+        obfs.normalizedOption() == other.obfs.normalizedOption() &&
+        obfsParam == other.obfsParam &&
+        password == other.password &&
+        (urlGroup.isBlank() || other.urlGroup.isBlank() || urlGroup == other.urlGroup)
+}
+
+private fun ProfileEntity.hasSameSubscriptionProfileKey(other: ProfileEntity): Boolean {
+    return urlGroup.isNotBlank() &&
+        other.urlGroup.isNotBlank() &&
+        name.isNotBlank() &&
+        other.name.isNotBlank() &&
+        urlGroup == other.urlGroup &&
+        name == other.name
+}
+
+private fun ProfileEntity.normalizedHost(): String {
+    return host.trim()
+        .removePrefix("[")
+        .removeSuffix("]")
+        .lowercase(Locale.ENGLISH)
+}
+
+private fun String.normalizedOption(): String = trim().lowercase(Locale.ENGLISH)

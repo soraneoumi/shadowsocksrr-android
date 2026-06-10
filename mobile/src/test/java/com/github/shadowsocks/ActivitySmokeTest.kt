@@ -236,15 +236,18 @@ class ActivitySmokeTest {
     }
 
     @Test
-    fun settingsShowsSingTunStackOptions() {
+    fun settingsBindsAndPersistsVpnMtu() {
         val activity = Robolectric.buildActivity(Shadowsocks::class.java).setup().get()
         val settings = activity.supportFragmentManager.findFragmentById(R.id.settings_container) as ShadowsocksSettings
 
-        val stack = settings.findPreference<DropDownPreference>("singTunStack")
+        val vpnMtu = settings.findPreference<DropDownPreference>("vpn_mtu")
 
-        assertNotNull(stack)
-        assertEquals(listOf("system", "gvisor", "mixed"), stack!!.entries.map(CharSequence::toString))
-        assertEquals(listOf("system", "gvisor", "mixed"), stack.entryValues.map(CharSequence::toString))
+        assertNotNull(vpnMtu)
+        assertTrue(vpnMtu!!.entryValues.any { it.toString() == "1500" })
+        assertTrue(vpnMtu.entryValues.any { it.toString() == "9000" })
+        assertTrue(vpnMtu.callChangeListener("1500"))
+        assertEquals(1500, AppServices.appSettingsStore.state.value.vpnMtu)
+        AppServices.appSettingsStore.setVpnMtu(9000)
     }
 
     @Test

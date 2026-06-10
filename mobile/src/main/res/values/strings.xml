@@ -30,6 +30,7 @@
   <string name="feature_cat">Feature Settings</string>
   <string name="ipv6">IPv6 Route</string>
   <string name="ipv6_summary">Redirect IPv6 traffic to remote</string>
+  <string name="vpn_mtu">VPN MTU</string>
   <string name="route_list">Route</string>
   <string-array name="route_entry">
     <item>All</item>
@@ -50,7 +51,6 @@
   <string name="auto_connect_summary">Enable ShadowsocksR on startup</string>
   <string name="udp_dns">UDP Forwarding</string>
   <string name="udp_dns_summary">Forward UDP packets to remote</string>
-  <string name="sing_tun_stack">sing-tun Stack</string>
   <string name="dns">DNS</string>
   <string name="dns_summary">The DNS server you want to use to resolve special domain,e.g. 8.8.8.8:53</string>
   <string name="china_dns">China DNS</string>

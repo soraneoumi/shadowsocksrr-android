@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,7 @@ import kotlinx.coroutines.runBlocking
 
 data class AppSettings(
     val autoConnect: Boolean = false,
-    val singTunStack: String = AppSettingsStore.DEFAULT_SING_TUN_STACK,
+    val vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
     val chinaIpv4RouteUrl: String = "",
     val chinaIpv6RouteUrl: String = "",
     val gfwListUrl: String = "",
@@ -31,19 +32,24 @@ class AppSettingsStore(
     private val application: Application,
     private val preferencesFileName: String = "app_settings.preferences_pb",
 ) {
+    companion object {
+        const val DEFAULT_VPN_MTU = 9000
+        val SUPPORTED_VPN_MTU = setOf(1500, DEFAULT_VPN_MTU)
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val store: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         scope = scope,
         produceFile = { application.filesDir.resolve(preferencesFileName) },
     )
     private val autoConnectKey = booleanPreferencesKey("auto_connect")
-    private val singTunStackKey = stringPreferencesKey("sing_tun_stack")
+    private val vpnMtuKey = intPreferencesKey("vpn_mtu")
     private val chinaIpv4RouteUrlKey = stringPreferencesKey("china_ipv4_route_url")
     private val chinaIpv6RouteUrlKey = stringPreferencesKey("china_ipv6_route_url")
     private val gfwListUrlKey = stringPreferencesKey("gfwlist_url")
     private val customAclUrlKey = stringPreferencesKey("custom_acl_url")
     @Volatile
-    private var pendingSingTunStack: String? = null
+    private var pendingVpnMtu: Int? = null
     private val stateFlow = MutableStateFlow(AppSettings())
     val state: StateFlow<AppSettings> = stateFlow.asStateFlow()
 
@@ -53,23 +59,14 @@ class AppSettingsStore(
             val loaded = importLegacyIfNeeded(
                 AppSettings(
                     autoConnect = prefs[autoConnectKey] ?: false,
-                    singTunStack = sanitizeSingTunStack(prefs[singTunStackKey]),
+                    vpnMtu = normalizeVpnMtu(prefs[vpnMtuKey]),
                     chinaIpv4RouteUrl = prefs[chinaIpv4RouteUrlKey].orEmpty(),
                     chinaIpv6RouteUrl = prefs[chinaIpv6RouteUrlKey].orEmpty(),
                     gfwListUrl = prefs[gfwListUrlKey].orEmpty(),
                     customAclUrl = prefs[customAclUrlKey].orEmpty(),
                 ),
             )
-            stateFlow.update { pendingSingTunStack?.let { loaded.copy(singTunStack = it) } ?: loaded }
-        }
-    }
-
-    fun setSingTunStack(stack: String) {
-        val value = sanitizeSingTunStack(stack)
-        pendingSingTunStack = value
-        stateFlow.value = stateFlow.value.copy(singTunStack = value)
-        scope.launch {
-            store.edit { prefs -> prefs[singTunStackKey] = value }
+            stateFlow.update { pendingVpnMtu?.let { loaded.copy(vpnMtu = it) } ?: loaded }
         }
     }
 
@@ -86,10 +83,19 @@ class AppSettingsStore(
         }
     }
 
-    fun readSingTunStackBlocking(): String {
-        pendingSingTunStack?.let { return it }
+    fun setVpnMtu(mtu: Int) {
+        val value = normalizeVpnMtu(mtu)
+        pendingVpnMtu = value
+        stateFlow.value = stateFlow.value.copy(vpnMtu = value)
+        scope.launch {
+            store.edit { prefs -> prefs[vpnMtuKey] = value }
+        }
+    }
+
+    fun readVpnMtuBlocking(): Int {
+        pendingVpnMtu?.let { return it }
         return runBlocking(Dispatchers.IO) {
-            sanitizeSingTunStack(store.data.first()[singTunStackKey])
+            normalizeVpnMtu(store.data.first()[vpnMtuKey])
         }
     }
 
@@ -151,12 +157,8 @@ class AppSettingsStore(
         return null
     }
 
-    private fun sanitizeSingTunStack(stack: String?): String {
-        return stack?.takeIf { it in SUPPORTED_SING_TUN_STACKS } ?: DEFAULT_SING_TUN_STACK
+    private fun normalizeVpnMtu(mtu: Int?): Int {
+        return mtu?.takeIf { it in SUPPORTED_VPN_MTU } ?: DEFAULT_VPN_MTU
     }
 
-    companion object {
-        const val DEFAULT_SING_TUN_STACK = "system"
-        val SUPPORTED_SING_TUN_STACKS = setOf("system", "gvisor", "mixed")
-    }
 }

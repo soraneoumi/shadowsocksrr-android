@@ -128,7 +128,7 @@ class ShadowsocksVpnServiceTest {
     }
 
     @Test
-    fun tun2SocksConfigBuildsSingTunProxyEndpoint() {
+    fun tun2SocksConfigBuildsHevProxyEndpoint() {
         val profile = ProfileEntity(
             localPort = 12000,
             ipv6 = true,
@@ -136,25 +136,11 @@ class ShadowsocksVpnServiceTest {
 
         val config = ShadowsocksVpnService.tun2SocksConfig(
             profile = profile,
-            socketPath = "/tmp/tun.sock",
         )
 
         assertEquals("127.0.0.1:12000", config.socksServerAddress)
         assertEquals(9000, config.mtu)
         assertTrue(config.enableUdpRelay)
-        assertEquals("/tmp/tun.sock", config.socketPath)
-        assertEquals("system", config.stack)
-    }
-
-    @Test
-    fun tun2SocksConfigUsesConfiguredStack() {
-        val config = ShadowsocksVpnService.tun2SocksConfig(
-            profile = ProfileEntity(),
-            socketPath = "/tmp/tun.sock",
-            stack = "mixed",
-        )
-
-        assertEquals("mixed", config.stack)
     }
 
     @Test
@@ -221,6 +207,37 @@ class ShadowsocksVpnServiceTest {
         assertTrue(routes.contains(VpnRouteSpec("0.0.0.0", 0)))
         assertTrue(routes.contains(VpnRouteSpec("::", 0)))
         assertFalse(routes.contains(VpnRouteSpec("8.0.0.0", 7)))
+    }
+
+    @Test
+    fun vpnDnsEndpointUsesRemoteDnsForFullProxyModes() {
+        val profile = ProfileEntity(
+            dns = "8.8.8.8:53",
+            chinaDns = "223.5.5.5:53",
+        )
+
+        assertEquals(DnsEndpoint("8.8.8.8", 53), ShadowsocksVpnService.vpnDnsEndpoint(profile, RouteMode.ALL_PROXY))
+        assertEquals(DnsEndpoint("8.8.8.8", 53), ShadowsocksVpnService.vpnDnsEndpoint(profile, RouteMode.CUSTOM))
+    }
+
+    @Test
+    fun vpnDnsEndpointUsesChinaDnsForSplitModes() {
+        val profile = ProfileEntity(
+            dns = "8.8.8.8:53",
+            chinaDns = "223.5.5.5:53",
+        )
+
+        listOf(
+            RouteMode.BYPASS_PRIVATE,
+            RouteMode.BYPASS_CN,
+            RouteMode.PROXY_GFW,
+        ).forEach { routeMode ->
+            assertEquals(
+                "Unexpected VPN DNS for $routeMode",
+                DnsEndpoint("223.5.5.5", 53),
+                ShadowsocksVpnService.vpnDnsEndpoint(profile, routeMode),
+            )
+        }
     }
 
     private fun setPrivateBoolean(target: Any, fieldName: String, value: Boolean) {

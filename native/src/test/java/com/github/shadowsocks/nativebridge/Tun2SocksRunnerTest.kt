@@ -1,84 +1,57 @@
 package com.github.shadowsocks.nativebridge
 
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 class Tun2SocksRunnerTest {
     @Test
-    fun singTunCommandUsesSocketFdDeviceAndSystemStack() {
-        val executable = File("/data/app/libsing-tun2socks.so")
-        val command = buildSingTun2SocksCommand(
-            executable = executable,
-            config = Tun2SocksConfig(
+    fun hevConfigUsesSocksEndpointAndTunnelAddresses() {
+        val config = buildHevSocks5TunnelConfig(
+            Tun2SocksConfig(
                 socksServerAddress = "127.0.0.1:1080",
                 mtu = 1500,
                 enableUdpRelay = true,
-                socketPath = "/data/user/0/app/no_backup/sock_path",
                 inet6Address = "fdfe:dcba:9876::1/126",
             ),
         )
 
-        assertEquals(executable.absolutePath, command.first())
-        assertArgumentValue(command, "--device", "socketfd:///data/user/0/app/no_backup/sock_path")
-        assertArgumentValue(command, "--proxy", "socks5://127.0.0.1:1080")
-        assertArgumentValue(command, "--mtu", "1500")
-        assertArgumentValue(command, "--stack", "system")
-        assertArgumentValue(command, "--inet4-address", "172.19.0.1/30")
-        assertArgumentValue(command, "--inet6-address", "fdfe:dcba:9876::1/126")
-        assertArgumentValue(command, "--udp-timeout", "30s")
-        assertFalse(command.contains("--sock-path"))
-        assertFalse(command.contains("--dnsgw"))
-        assertFalse(command.contains("--netif-ipaddr"))
-        assertFalse(command.contains("--socks5-udp"))
+        assertContains(config, "tunnel:")
+        assertContains(config, "  mtu: 1500")
+        assertContains(config, "  ipv4: 172.19.0.1")
+        assertContains(config, "  ipv6: 'fdfe:dcba:9876::1'")
+        assertContains(config, "socks5:")
+        assertContains(config, "  address: '127.0.0.1'")
+        assertContains(config, "  port: 1080")
+        assertContains(config, "  udp: 'udp'")
+        assertContains(config, "  task-stack-size: 2162688")
+        assertContains(config, "  tcp-buffer-size: 2097152")
+        assertContains(config, "  log-level: error")
+        assertFalse("DNS must stay on the SOCKS5 UDP path, not hev mapdns:\n$config", config.contains("mapdns:"))
     }
 
     @Test
-    fun singTunCommandSupportsConfiguredStacks() {
-        listOf("system", "gvisor", "mixed").forEach { stack ->
-            val command = buildSingTun2SocksCommand(
-                executable = File("/data/app/libsing-tun2socks.so"),
-                config = Tun2SocksConfig(
-                    socksServerAddress = "127.0.0.1:1080",
-                    socketPath = "/data/user/0/app/no_backup/sock_path",
-                    stack = stack,
-                ),
-            )
-
-            assertArgumentValue(command, "--stack", stack)
-        }
-    }
-
-    @Test(expected = IllegalArgumentException::class)
-    fun singTunCommandRejectsUnsupportedStack() {
-        buildSingTun2SocksCommand(
-            executable = File("/data/app/libsing-tun2socks.so"),
-            config = Tun2SocksConfig(
-                socksServerAddress = "127.0.0.1:1080",
-                socketPath = "/data/user/0/app/no_backup/sock_path",
-                stack = "userspace",
+    fun hevConfigQuotesSocksHost() {
+        val config = buildHevSocks5TunnelConfig(
+            Tun2SocksConfig(
+                socksServerAddress = "localhost:1080",
             ),
         )
+
+        assertContains(config, "  address: 'localhost'")
     }
 
     @Test(expected = IllegalArgumentException::class)
-    fun singTunCommandRejectsDisabledUdpRelay() {
-        buildSingTun2SocksCommand(
-            executable = File("/data/app/libsing-tun2socks.so"),
-            config = Tun2SocksConfig(
+    fun hevConfigRejectsDisabledUdpRelay() {
+        buildHevSocks5TunnelConfig(
+            Tun2SocksConfig(
                 socksServerAddress = "127.0.0.1:1080",
                 enableUdpRelay = false,
-                socketPath = "/data/user/0/app/no_backup/sock_path",
             ),
         )
     }
 
-    private fun assertArgumentValue(command: List<String>, argument: String, expectedValue: String) {
-        val index = command.indexOf(argument)
-        assertTrue("Missing $argument in ${command.joinToString(" ")}", index >= 0)
-        assertTrue("$argument is missing a value", index + 1 < command.size)
-        assertEquals(expectedValue, command[index + 1])
+    private fun assertContains(actual: String, expected: String) {
+        assertTrue("Missing '$expected' in:\n$actual", actual.contains(expected))
     }
 }

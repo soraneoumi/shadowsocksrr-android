@@ -46,10 +46,6 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             entries = resources.getStringArray(R.array.route_entry)
             entryValues = SupportedOptions.routes.toTypedArray()
         }
-        findPreference<DropDownPreference>("singTunStack")?.apply {
-            entries = resources.getStringArray(R.array.sing_tun_stack_entry)
-            entryValues = resources.getStringArray(R.array.sing_tun_stack_value)
-        }
     }
 
     private fun bindProfile(profile: ProfileEntity) {
@@ -107,9 +103,10 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
 
     private fun bindAppSettings(settings: AppSettings) {
         findPreference<SwitchPreferenceCompat>("isAutoConnect")?.isChecked = settings.autoConnect
-        findPreference<DropDownPreference>("singTunStack")?.apply {
-            value = settings.singTunStack
-            summary = settings.singTunStack
+        findPreference<DropDownPreference>("vpn_mtu")?.apply {
+            val value = settings.vpnMtu.toString()
+            this.value = value
+            summary = value
         }
         findPreference<SummaryEditTextPreference>("acl_file_url")?.apply {
             text = settings.customAclUrl
@@ -280,10 +277,12 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             AppServices.appSettingsStore.setAutoConnect(newValue as Boolean)
             true
         }
-        findPreference<DropDownPreference>("singTunStack")?.setOnPreferenceChangeListener { preference, newValue ->
-            val value = newValue?.toString().orEmpty()
-            AppServices.appSettingsStore.setSingTunStack(value)
-            preference.summary = AppServices.appSettingsStore.state.value.singTunStack
+        findPreference<DropDownPreference>("vpn_mtu")?.setOnPreferenceChangeListener { preference, newValue ->
+            val value = newValue?.toString()?.toIntOrNull() ?: AppSettingsStore.DEFAULT_VPN_MTU
+            AppServices.appSettingsStore.setVpnMtu(value)
+            val normalized = AppServices.appSettingsStore.state.value.vpnMtu.toString()
+            (preference as DropDownPreference).value = normalized
+            preference.summary = normalized
             true
         }
         findPreference<SummaryEditTextPreference>("acl_file_url")?.setOnPreferenceChangeListener {

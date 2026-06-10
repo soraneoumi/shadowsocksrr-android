@@ -61,10 +61,10 @@
 
   <string name="udp_dns">UDP 转发</string>
   <string name="udp_dns_summary">由远程服务器转发 UDP 协议的数据包</string>
-  <string name="sing_tun_stack">sing-tun Stack</string>
 
   <string name="ipv6">IPv6 路由</string>
   <string name="ipv6_summary">向远程服务器转发 IPv6 流量</string>
+  <string name="vpn_mtu">VPN MTU</string>
 
   <string name="stat">网络流量</string>
 

@@ -297,7 +297,7 @@ internal fun ProfileEntity.toServerRemoteEndpoint(): String {
     return "$formattedHost:$remotePort"
 }
 
-private fun ProfileEntity.toSsrrLocalToml(
+internal fun ProfileEntity.toSsrrLocalToml(
     serverRemote: String,
     controlSocketPath: String,
     protectSocketPath: String,

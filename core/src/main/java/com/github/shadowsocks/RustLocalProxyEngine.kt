@@ -333,6 +333,7 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendLine("udp_packet_size = 1232")
         appendLine()
         appendLine("[dns]")
+        appendTomlString("virtual_dns", "172.19.0.2:53")
         appendTomlString("remote", parsePrimaryDnsEndpoint(dns).toResolvedSocketAddressString())
         appendTomlString("china", parseChinaDnsEndpoint(chinaDns).toResolvedSocketAddressString())
         appendTomlString("custom_acl_file", customAclFile?.absolutePath.orEmpty())

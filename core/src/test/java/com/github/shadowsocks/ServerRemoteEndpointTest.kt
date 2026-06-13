@@ -63,6 +63,7 @@ class ServerRemoteEndpointTest {
         )
 
         assertTrue(toml.contains("[dns]\n"))
+        assertTrue(toml.contains("virtual_dns = \"172.19.0.2:53\""))
         assertTrue(toml.contains("remote = \"8.8.8.8:53\""))
         assertTrue(toml.contains("china = \"223.5.5.5:53\""))
         assertTrue(toml.contains("custom_acl_file = \"/tmp/runtime.acl\""))

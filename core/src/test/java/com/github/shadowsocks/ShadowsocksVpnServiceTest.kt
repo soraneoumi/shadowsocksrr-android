@@ -210,34 +210,8 @@ class ShadowsocksVpnServiceTest {
     }
 
     @Test
-    fun vpnDnsEndpointUsesRemoteDnsForFullProxyModes() {
-        val profile = ProfileEntity(
-            dns = "8.8.8.8:53",
-            chinaDns = "223.5.5.5:53",
-        )
-
-        assertEquals(DnsEndpoint("8.8.8.8", 53), ShadowsocksVpnService.vpnDnsEndpoint(profile, RouteMode.ALL_PROXY))
-        assertEquals(DnsEndpoint("8.8.8.8", 53), ShadowsocksVpnService.vpnDnsEndpoint(profile, RouteMode.CUSTOM))
-    }
-
-    @Test
-    fun vpnDnsEndpointUsesChinaDnsForSplitModes() {
-        val profile = ProfileEntity(
-            dns = "8.8.8.8:53",
-            chinaDns = "223.5.5.5:53",
-        )
-
-        listOf(
-            RouteMode.BYPASS_PRIVATE,
-            RouteMode.BYPASS_CN,
-            RouteMode.PROXY_GFW,
-        ).forEach { routeMode ->
-            assertEquals(
-                "Unexpected VPN DNS for $routeMode",
-                DnsEndpoint("223.5.5.5", 53),
-                ShadowsocksVpnService.vpnDnsEndpoint(profile, routeMode),
-            )
-        }
+    fun vpnDnsEndpointUsesVirtualDnsForAllModes() {
+        assertEquals(DnsEndpoint("172.19.0.2", 53), ShadowsocksVpnService.vpnDnsEndpoint())
     }
 
     private fun setPrivateBoolean(target: Any, fieldName: String, value: Boolean) {

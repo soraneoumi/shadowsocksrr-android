@@ -33,8 +33,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
-import java.net.Inet4Address
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
@@ -44,6 +42,7 @@ class ShadowsocksVpnService : VpnService() {
         const val ACTION_START = "com.github.shadowsocks.action.START"
         const val ACTION_STOP = "com.github.shadowsocks.action.STOP"
         private const val PRIVATE_VLAN4_CLIENT = "172.19.0.1"
+        private const val PRIVATE_VLAN4_DNS = "172.19.0.2"
         private const val PRIVATE_VLAN4_PREFIX_LENGTH = 30
         private const val PRIVATE_VLAN6_CLIENT = "fdfe:dcba:9876::1"
         private const val PRIVATE_VLAN6_PREFIX_LENGTH = 126
@@ -112,16 +111,8 @@ class ShadowsocksVpnService : VpnService() {
             return routes
         }
 
-        internal fun vpnDnsEndpoint(profile: ProfileEntity, routeMode: RouteMode): DnsEndpoint {
-            return when (routeMode) {
-                RouteMode.ALL_PROXY,
-                RouteMode.CUSTOM,
-                -> parsePrimaryDnsEndpoint(profile.dns)
-                RouteMode.BYPASS_PRIVATE,
-                RouteMode.BYPASS_CN,
-                RouteMode.PROXY_GFW,
-                -> parseChinaDnsEndpoint(profile.chinaDns)
-            }
+        internal fun vpnDnsEndpoint(): DnsEndpoint {
+            return DnsEndpoint(PRIVATE_VLAN4_DNS, 53)
         }
 
         private fun parseRouteSpec(cidr: String): VpnRouteSpec? {
@@ -465,7 +456,7 @@ class ShadowsocksVpnService : VpnService() {
         ).forEach { route ->
             builder.addRoute(route.address, route.prefixLength)
         }
-        addProfileDnsServer(builder, profile, routeMode)
+        addProfileDnsServer(builder)
 
         return builder.establish()
             ?: error("Failed to establish VPN interface.")
@@ -527,14 +518,11 @@ class ShadowsocksVpnService : VpnService() {
         )
     }
 
-    private fun addProfileDnsServer(builder: Builder, profile: ProfileEntity, routeMode: RouteMode) {
-        val endpoint = vpnDnsEndpoint(profile, routeMode)
+    private fun addProfileDnsServer(builder: Builder) {
+        val endpoint = vpnDnsEndpoint()
         val address = InetAddress.getByName(endpoint.host)
         builder.addDnsServer(address)
-        when (address) {
-            is Inet4Address -> builder.addRoute(address.hostAddress.orEmpty(), 32)
-            is Inet6Address -> if (profile.ipv6) builder.addRoute(address.hostAddress.orEmpty(), 128)
-        }
+        builder.addRoute(address.hostAddress.orEmpty(), 32)
     }
 
     private fun loadVpnPublicIpv4Routes(): List<String> {

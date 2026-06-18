@@ -36,7 +36,7 @@ class ProfileCompatibilityValidator(
     fun rustCompatibilityErrors(profile: ProfileEntity): List<String> {
         if (isRustCompatible(profile)) return emptyList()
         return listOf(
-            "Embedded runtime requires method=none, auth_akarin/auth_chain_d-e-f, and tls1.2_ticket_auth/tls1.2_ticket_fastauth.",
+            "Embedded runtime requires method=none, auth_akarin/auth_chain_d-e-f, and supported tls ticket obfs.",
         )
     }
 }

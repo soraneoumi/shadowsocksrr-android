@@ -1,7 +1,9 @@
 package com.github.shadowsocks.core.protocol
 
+import com.github.shadowsocks.core.data.entity.ProfileEntity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RuntimeSupportCatalogTest {
@@ -23,6 +25,7 @@ class RuntimeSupportCatalogTest {
             setOf(
                 "tls1.2_ticket_auth",
                 "tls1.2_ticket_fastauth",
+                "tls1.3_ticket_auth",
             ),
             RuntimeSupportCatalog.supportedObfs(),
         )
@@ -33,5 +36,20 @@ class RuntimeSupportCatalogTest {
         listOf("plain", "random_head", "http_simple", "http_post").forEach { obfs ->
             assertFalse(RuntimeSupportCatalog.isObfsImplemented(obfs))
         }
+    }
+
+    @Test
+    fun `tls13 ticket auth is implemented for rust targeted profiles`() {
+        val profile = ProfileEntity(
+            host = "127.0.0.1",
+            password = "secret",
+            protocol = "auth_akarin_spec_a_v2",
+            obfs = "tls1.3_ticket_auth",
+            method = "none",
+        )
+
+        assertTrue(RuntimeSupportCatalog.isObfsImplemented("tls1.3_ticket_auth"))
+        assertTrue(RuntimeSupportCatalog.isRustTargeted(profile))
+        assertTrue(RuntimeSupportCatalog.runtimeCompatibilityErrors(profile).isEmpty())
     }
 }

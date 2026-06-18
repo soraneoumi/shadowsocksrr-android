@@ -16,6 +16,7 @@ object RuntimeSupportCatalog {
     val rustTargetedObfs: Set<String> = linkedSetOf(
         "tls1.2_ticket_auth",
         "tls1.2_ticket_fastauth",
+        "tls1.3_ticket_auth",
     )
 
     private val runtimeCipherMethods = setOf("none")

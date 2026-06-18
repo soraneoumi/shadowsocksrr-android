@@ -31,11 +31,13 @@
     <string-array name="obfs_entry">
         <item>tls1.2_ticket_auth</item>
         <item>tls1.2_ticket_fastauth</item>
+        <item>tls1.3_ticket_auth</item>
     </string-array>
 
     <string-array name="obfs_value">
         <item>tls1.2_ticket_auth</item>
         <item>tls1.2_ticket_fastauth</item>
+        <item>tls1.3_ticket_auth</item>
     </string-array>
 
     <string-array name="route_value">

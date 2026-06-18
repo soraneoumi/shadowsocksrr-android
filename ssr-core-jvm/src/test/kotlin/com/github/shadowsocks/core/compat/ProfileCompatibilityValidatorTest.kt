@@ -59,4 +59,19 @@ class ProfileCompatibilityValidatorTest {
 
         assertTrue(errors.isEmpty())
     }
+
+    @Test
+    fun `validation errors accept tls13 ticket auth with akarin v2`() {
+        val errors = validator.validationErrors(
+            ProfileEntity(
+                host = "127.0.0.1",
+                password = "secret",
+                protocol = "auth_akarin_spec_a_v2",
+                obfs = "tls1.3_ticket_auth",
+                method = "none",
+            ),
+        )
+
+        assertTrue(errors.isEmpty())
+    }
 }

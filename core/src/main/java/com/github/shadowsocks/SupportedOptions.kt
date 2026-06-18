@@ -9,6 +9,7 @@ object SupportedOptions {
     val obfs = listOf(
         "tls1.2_ticket_auth",
         "tls1.2_ticket_fastauth",
+        "tls1.3_ticket_auth",
     )
     val routes = listOf(
         RouteMode.ALL_PROXY.value,

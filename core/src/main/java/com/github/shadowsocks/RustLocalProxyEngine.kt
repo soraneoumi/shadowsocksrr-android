@@ -72,6 +72,7 @@ class RustLocalProxyEngine(
                     controlSocketPath = controlSocket.absolutePath,
                     protectSocketPath = protectSocket.absolutePath,
                     customAclFile = routeAclFile.takeIf { hasRouteAcl },
+                    vpnMtu = appSettings.vpnMtu,
                 ),
                 Charsets.UTF_8,
             )
@@ -302,6 +303,7 @@ internal fun ProfileEntity.toSsrrLocalToml(
     controlSocketPath: String,
     protectSocketPath: String,
     customAclFile: File?,
+    vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
 ): String {
     return buildString {
         appendLine("[logging]")
@@ -330,7 +332,7 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendTomlString("protocol_param", protocolParam)
         appendLine("tcp_mss = 0")
         appendLine("overhead = 4")
-        appendLine("udp_packet_size = 1232")
+        appendLine("udp_packet_size = $vpnMtu")
         appendLine()
         appendLine("[dns]")
         appendTomlString("virtual_dns", "172.19.0.2:53")

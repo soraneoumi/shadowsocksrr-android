@@ -60,12 +60,31 @@ class ServerRemoteEndpointTest {
             controlSocketPath = "/tmp/control.sock",
             protectSocketPath = "/tmp/protect.sock",
             customAclFile = File("/tmp/runtime.acl"),
+            vpnMtu = 1500,
         )
 
         assertTrue(toml.contains("[dns]\n"))
+        assertTrue(toml.contains("udp_packet_size = 1500"))
         assertTrue(toml.contains("virtual_dns = \"172.19.0.2:53\""))
         assertTrue(toml.contains("remote = \"8.8.8.8:53\""))
         assertTrue(toml.contains("china = \"223.5.5.5:53\""))
         assertTrue(toml.contains("custom_acl_file = \"/tmp/runtime.acl\""))
+    }
+
+    @Test
+    fun runtimeTomlUsesLargeVpnMtuForMaximumUdpPacketSize() {
+        val toml = ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 9000,
+        )
+
+        assertTrue(toml.contains("udp_packet_size = 9000"))
     }
 }

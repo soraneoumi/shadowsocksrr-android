@@ -10,7 +10,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ProfileRecord::class,
         SubscriptionRecord::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -27,6 +27,12 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 migrateSubscriptions(db)
+            }
+        }
+
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE profiles ADD COLUMN udp0Rtt INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

@@ -20,6 +20,7 @@ data class ProfileEntity(
     val proxyApps: Boolean = false,
     val bypass: Boolean = false,
     val udpdns: Boolean = true,
+    val udp0Rtt: Boolean = false,
     val urlGroup: String = "",
     val dns: String = "8.8.8.8:53",
     val chinaDns: String = "223.5.5.5:53",

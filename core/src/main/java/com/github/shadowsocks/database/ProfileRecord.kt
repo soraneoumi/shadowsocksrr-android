@@ -1,5 +1,6 @@
 package com.github.shadowsocks.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import com.github.shadowsocks.core.data.entity.ProfileEntity
@@ -22,6 +23,8 @@ data class ProfileRecord(
     val proxyApps: Boolean,
     val bypass: Boolean,
     val udpdns: Boolean,
+    @ColumnInfo(defaultValue = "0")
+    val udp0Rtt: Boolean,
     val urlGroup: String,
     val dns: String,
     val chinaDns: String,
@@ -52,6 +55,7 @@ fun ProfileRecord.toEntity(): ProfileEntity {
         proxyApps = proxyApps,
         bypass = bypass,
         udpdns = udpdns,
+        udp0Rtt = udp0Rtt,
         urlGroup = urlGroup,
         dns = dns,
         chinaDns = chinaDns,

@@ -72,12 +72,29 @@ class AppDatabaseMigrationTest {
                     VALUES (3, 'https://sub.example/list', 'legacy-group', 1, 1234, 9)
                     """.trimIndent(),
                 )
+                db.execSQL(
+                    """
+                    INSERT INTO profiles (
+                        id, name, host, localPort, remotePort, password, protocol, protocolParam,
+                        obfs, obfsParam, method, route, proxyApps, bypass, udpdns, urlGroup, dns,
+                        chinaDns, ipv6, individual, tx, rx, elapsed, date, userOrder, auth
+                    ) VALUES (
+                        1, 'legacy', 'example.com', 1080, 8388, 'pw', 'auth_chain_d', '',
+                        'tls1.2_ticket_auth', '', 'none', 'all_proxy', 0, 0, 1, '', '8.8.8.8:53',
+                        '223.5.5.5:53', 0, '', 0, 0, 0, NULL, 0, 0
+                    )
+                    """.trimIndent(),
+                )
                 db.version = 1
             }
 
             val database = Room.databaseBuilder(application, AppDatabase::class.java, databaseName)
                 .allowMainThreadQueries()
-                .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
+                .addMigrations(
+                    AppDatabase.MIGRATION_1_2,
+                    AppDatabase.MIGRATION_2_3,
+                    AppDatabase.MIGRATION_3_4,
+                )
                 .build()
             try {
                 val subscriptions = database.subscriptionDao().getAll()
@@ -85,6 +102,9 @@ class AppDatabaseMigrationTest {
                 assertEquals("https://sub.example/list", subscriptions.single().url)
                 assertEquals("legacy-group", subscriptions.single().urlGroup)
                 assertEquals(1234L, subscriptions.single().lastUpdated)
+                val profiles = database.profileDao().getAll()
+                assertEquals(1, profiles.size)
+                assertEquals(false, profiles.single().udp0Rtt)
             } finally {
                 database.close()
             }

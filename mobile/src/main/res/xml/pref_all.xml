@@ -68,6 +68,10 @@
                 android:key="obfs_param"
                 android:summary="@string/obfs_param_summary"
                 android:title="@string/obfs_param"/>
+        <SwitchPreferenceCompat
+                android:key="udp0Rtt"
+                android:persistent="false"
+                android:title="@string/udp_0rtt"/>
 
     </PreferenceCategory>
 

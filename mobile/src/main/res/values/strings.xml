@@ -24,6 +24,7 @@
   <string name="obfs">Obfs</string>
   <string name="obfs_param">Obfs Param</string>
   <string name="obfs_param_summary">Obfs param you put in your server</string>
+  <string name="udp_0rtt">UDP 0-RTT</string>
   <string name="enc_method">Encrypt Method</string>
 
   <!-- feature category -->

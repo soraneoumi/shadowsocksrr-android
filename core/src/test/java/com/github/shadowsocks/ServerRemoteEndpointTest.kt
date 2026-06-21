@@ -87,4 +87,25 @@ class ServerRemoteEndpointTest {
 
         assertTrue(toml.contains("udp_packet_size = 9000"))
     }
+
+    @Test
+    fun runtimeTomlEnablesTls13UdpResume0Rtt() {
+        val toml = ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+            obfs = "tls1.3_ticket_auth",
+            udp0Rtt = true,
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 1500,
+        )
+
+        assertTrue(toml.contains("[obfs.udp]\n"))
+        assertTrue(toml.contains("enabled = true"))
+        assertTrue(toml.contains("resume_0rtt = true"))
+    }
 }

@@ -49,7 +49,11 @@ class RoomProfileRepository(
         application,
         AppDatabase::class.java,
         "profiles.db",
-    ).addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3).build()
+    ).addMigrations(
+        AppDatabase.MIGRATION_1_2,
+        AppDatabase.MIGRATION_2_3,
+        AppDatabase.MIGRATION_3_4,
+    ).build()
     private val preferenceStore: DataStore<Preferences> = PreferenceDataStoreFactory.create(
         scope = scope,
         produceFile = { application.filesDir.resolve("current_profile.preferences_pb") },
@@ -257,6 +261,7 @@ private fun ProfileEntity.toRecord(): ProfileRecord {
         proxyApps = proxyApps,
         bypass = bypass,
         udpdns = udpdns,
+        udp0Rtt = udp0Rtt,
         urlGroup = urlGroup,
         dns = dns,
         chinaDns = chinaDns,
@@ -330,6 +335,7 @@ internal fun ProfileEntity.withInheritedLocalProfileSettings(existing: ProfileEn
         proxyApps = existing.proxyApps,
         bypass = existing.bypass,
         udpdns = existing.udpdns,
+        udp0Rtt = existing.udp0Rtt,
         dns = existing.dns,
         chinaDns = existing.chinaDns,
         ipv6 = existing.ipv6,

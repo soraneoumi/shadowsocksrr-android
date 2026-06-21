@@ -326,6 +326,12 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendTomlString("obfs_param", obfsParam)
         appendTomlString("host", obfsParam)
         appendLine()
+        if (obfs.trim().lowercase() == "tls1.3_ticket_auth") {
+            appendLine("[obfs.udp]")
+            appendLine("enabled = true")
+            appendLine("resume_0rtt = ${udp0Rtt}")
+            appendLine()
+        }
         appendLine("[protocol]")
         appendTomlString("method", protocol.trim().lowercase())
         appendTomlString("password", password)

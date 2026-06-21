@@ -85,6 +85,7 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
         findPreference<SummaryEditTextPreference>("obfs_param")?.apply {
             text = profile.obfsParam
         }
+        bindUdp0RttPreference(profile)
         findPreference<DropDownPreference>("route")?.apply {
             value = profile.route
             summary = profile.route
@@ -235,12 +236,19 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             val value = newValue?.toString().orEmpty()
             AppServices.profileRepository.updateCurrentProfile { it.copy(obfs = value) }
             preference.summary = value
+            bindUdp0RttPreference(
+                AppServices.profileRepository.currentProfile.value.copy(obfs = value),
+            )
             true
         }
         findPreference<SummaryEditTextPreference>("obfs_param")?.setOnPreferenceChangeListener { preference, newValue ->
             val value = newValue?.toString().orEmpty()
             AppServices.profileRepository.updateCurrentProfile { it.copy(obfsParam = value) }
             (preference as SummaryEditTextPreference).text = value
+            true
+        }
+        findPreference<SwitchPreferenceCompat>("udp0Rtt")?.setOnPreferenceChangeListener { _, newValue ->
+            AppServices.profileRepository.updateCurrentProfile { it.copy(udp0Rtt = newValue as Boolean) }
             true
         }
         findPreference<DropDownPreference>("route")?.setOnPreferenceChangeListener { preference, newValue ->
@@ -322,5 +330,13 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             true
         }
 
+    }
+
+    private fun bindUdp0RttPreference(profile: ProfileEntity) {
+        val supported = profile.obfs.trim().lowercase() == "tls1.3_ticket_auth"
+        findPreference<SwitchPreferenceCompat>("udp0Rtt")?.apply {
+            isEnabled = supported
+            isChecked = supported && profile.udp0Rtt
+        }
     }
 }

@@ -214,12 +214,30 @@ class ActivitySmokeTest {
         val settings = activity.supportFragmentManager.findFragmentById(R.id.settings_container) as ShadowsocksSettings
 
         val udpDns = settings.findPreference<SwitchPreferenceCompat>("isUdpDns")
+        val udp0Rtt = settings.findPreference<SwitchPreferenceCompat>("udp0Rtt")
         val frontProxy = settings.findPreference<Preference>("frontproxy")
 
         assertNotNull(udpDns)
+        assertNotNull(udp0Rtt)
         assertNotNull(frontProxy)
         assertFalse(udpDns!!.isEnabled)
+        assertFalse(udp0Rtt!!.isEnabled)
         assertFalse(frontProxy!!.isEnabled)
+    }
+
+    @Test
+    fun settingsEnablesUdp0RttForTls13Obfs() {
+        AppServices.profileRepository.updateCurrentProfile {
+            it.copy(obfs = "tls1.3_ticket_auth", udp0Rtt = true)
+        }
+        val activity = Robolectric.buildActivity(Shadowsocks::class.java).setup().get()
+        val settings = activity.supportFragmentManager.findFragmentById(R.id.settings_container) as ShadowsocksSettings
+
+        val udp0Rtt = settings.findPreference<SwitchPreferenceCompat>("udp0Rtt")
+
+        assertNotNull(udp0Rtt)
+        assertTrue(udp0Rtt!!.isEnabled)
+        assertTrue(udp0Rtt.isChecked)
     }
 
     @Test

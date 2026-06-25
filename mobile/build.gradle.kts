@@ -15,7 +15,7 @@ val releaseSigningProperties = Properties().apply {
         releaseSigningPropertiesFile.inputStream().use { load(it) }
     }
 }
-val appVersionName = "4.2.0"
+val appVersionName = "4.2.1"
 val releaseAbiFilters = listOf("arm64-v8a")
 val releaseApkBaseName = "shadowsocksrr-android"
 
@@ -31,7 +31,7 @@ android {
         applicationId = "in.zhaoj.shadowsocksrr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 420
+        versionCode = 421
         versionName = appVersionName
         ndk {
             abiFilters += releaseAbiFilters

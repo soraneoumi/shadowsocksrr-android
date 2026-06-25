@@ -1,4 +1,4 @@
-﻿package com.github.shadowsocks.core.runtime
+package com.github.shadowsocks.core.runtime
 import com.github.shadowsocks.core.data.entity.ProfileEntity
 data class ProxyEngineConfig(
     val profile: ProfileEntity,

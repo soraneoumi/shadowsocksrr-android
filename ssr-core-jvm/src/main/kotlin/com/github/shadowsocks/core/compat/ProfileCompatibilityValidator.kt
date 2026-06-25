@@ -1,4 +1,4 @@
-﻿package com.github.shadowsocks.core.compat
+package com.github.shadowsocks.core.compat
 
 import com.github.shadowsocks.core.data.entity.ProfileEntity
 import com.github.shadowsocks.core.protocol.RuntimeSupportCatalog

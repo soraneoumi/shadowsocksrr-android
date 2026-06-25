@@ -1,4 +1,4 @@
-﻿package com.github.shadowsocks.core.network
+package com.github.shadowsocks.core.network
 
 import java.io.InputStream
 import java.io.OutputStream

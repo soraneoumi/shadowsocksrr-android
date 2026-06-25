@@ -1,4 +1,4 @@
-﻿package com.github.shadowsocks.core.route
+package com.github.shadowsocks.core.route
 enum class RouteMode(val value: String) {
     ALL_PROXY("all_proxy"),
     BYPASS_PRIVATE("bypass_private"),

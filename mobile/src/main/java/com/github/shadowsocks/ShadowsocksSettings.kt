@@ -336,7 +336,7 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
         val supported = profile.obfs.trim().lowercase() == "tls1.3_ticket_auth"
         findPreference<SwitchPreferenceCompat>("udp0Rtt")?.apply {
             isEnabled = supported
-            isChecked = supported && profile.udp0Rtt
+            isChecked = profile.udp0Rtt
         }
     }
 }

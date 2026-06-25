@@ -226,6 +226,21 @@ class ActivitySmokeTest {
     }
 
     @Test
+    fun settingsKeepsUdp0RttCheckedWhenCurrentObfsDoesNotSupportIt() {
+        AppServices.profileRepository.updateCurrentProfile {
+            it.copy(obfs = "tls1.2_ticket_auth", udp0Rtt = true)
+        }
+        val activity = Robolectric.buildActivity(Shadowsocks::class.java).setup().get()
+        val settings = activity.supportFragmentManager.findFragmentById(R.id.settings_container) as ShadowsocksSettings
+
+        val udp0Rtt = settings.findPreference<SwitchPreferenceCompat>("udp0Rtt")
+
+        assertNotNull(udp0Rtt)
+        assertFalse(udp0Rtt!!.isEnabled)
+        assertTrue(udp0Rtt.isChecked)
+    }
+
+    @Test
     fun settingsEnablesUdp0RttForTls13Obfs() {
         AppServices.profileRepository.updateCurrentProfile {
             it.copy(obfs = "tls1.3_ticket_auth", udp0Rtt = true)

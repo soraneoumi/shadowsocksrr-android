@@ -65,7 +65,7 @@ class ServiceNotification(
         }
             .setSmallIcon(smallIcon)
             .setContentTitle("shadowsocks R")
-            .setContentText(state.message ?: state.status.name)
+            .setContentText(formatNotificationText(state))
             .setOngoing(state.status == TunnelStatus.Connecting || state.status == TunnelStatus.Connected)
             .addAction(0, "Stop", stopIntent)
             .build()
@@ -79,5 +79,19 @@ class ServiceNotification(
         } else {
             null
         }
+    }
+
+    private fun formatNotificationText(state: TunnelState): String {
+        if (state.status != TunnelStatus.Connected) return state.message ?: state.status.name
+        val tx = state.traffic.txRateBytesPerSecond
+        val rx = state.traffic.rxRateBytesPerSecond
+        if (tx == 0L && rx == 0L) return state.message ?: state.status.name
+        val txText = formatSpeed(tx)
+        val rxText = formatSpeed(rx)
+        return "↑$txText ↓$rxText"
+    }
+
+    private fun formatSpeed(bytesPerSecond: Long): String {
+        return android.text.format.Formatter.formatShortFileSize(context, bytesPerSecond.coerceAtLeast(0L)) + "/s"
     }
 }

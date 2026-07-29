@@ -15,6 +15,7 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
 import com.github.shadowsocks.core.data.entity.ProfileEntity
@@ -356,8 +357,20 @@ class ShadowsocksVpnService : VpnService() {
                         traffic = current,
                     ),
                 )
+                refreshNotification(current, profile)
             }
         }
+    }
+
+    private fun refreshNotification(traffic: TrafficSnapshot, profile: ProfileEntity) {
+        val state = TunnelState(
+            status = TunnelStatus.Connected,
+            message = "VPN active via 127.0.0.1:${profile.localPort}",
+            localPort = profile.localPort,
+            traffic = traffic,
+        )
+        val builtNotification = notification.build(state)
+        NotificationManagerCompat.from(this).notify(ServiceNotification.NOTIFICATION_ID, builtNotification)
     }
 
     private fun stopTrafficUpdates() {

@@ -142,7 +142,38 @@ class RustLocalProxyEngine(
     override fun isRunning(): Boolean = process?.isAlive == true
 
     override fun trafficSnapshot(sampledAtMillis: Long): TrafficSnapshot {
-        return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        val socketFile = controlSocketFile ?: return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        if (process?.isAlive != true) return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        return try {
+            LocalSocket().use { socket ->
+                socket.connect(
+                    LocalSocketAddress(
+                        socketFile.absolutePath,
+                        LocalSocketAddress.Namespace.FILESYSTEM,
+                    ),
+                )
+                socket.outputStream.write(GET_STATS_COMMAND)
+                socket.outputStream.flush()
+                socket.shutdownOutput()
+                val response = socket.inputStream.bufferedReader(Charsets.UTF_8).readLine()
+                parseTrafficResponse(response, sampledAtMillis)
+            }
+        } catch (_: IOException) {
+            TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        }
+    }
+
+    private fun parseTrafficResponse(response: String?, sampledAtMillis: Long): TrafficSnapshot {
+        if (response == null) return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        val parts = response.split(' ')
+        if (parts.size < 2) return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        val tx = parts[0].toLongOrNull() ?: return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        val rx = parts[1].toLongOrNull() ?: return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        return TrafficSnapshot(
+            txTotalBytes = tx,
+            rxTotalBytes = rx,
+            sampledAtMillis = sampledAtMillis,
+        )
     }
 
     private fun findExecutable(): File? {
@@ -284,6 +315,7 @@ class RustLocalProxyEngine(
         const val PROCESS_STOP_TIMEOUT_MILLIS = 1_000L
         const val PROTECT_RECONNECT_DELAY_MILLIS = 100L
         val NETWORK_CHANGED_COMMAND = "network_changed\n".toByteArray(Charsets.UTF_8)
+        val GET_STATS_COMMAND = "get_stats\n".toByteArray(Charsets.UTF_8)
     }
 }
 

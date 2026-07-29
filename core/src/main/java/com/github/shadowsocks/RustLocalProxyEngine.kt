@@ -169,9 +169,13 @@ class RustLocalProxyEngine(
         if (parts.size < 2) return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
         val tx = parts[0].toLongOrNull() ?: return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
         val rx = parts[1].toLongOrNull() ?: return TrafficSnapshot(sampledAtMillis = sampledAtMillis)
+        val directTx = parts.getOrNull(2)?.toLongOrNull() ?: 0L
+        val directRx = parts.getOrNull(3)?.toLongOrNull() ?: 0L
         return TrafficSnapshot(
             txTotalBytes = tx,
             rxTotalBytes = rx,
+            directTxTotalBytes = directTx,
+            directRxTotalBytes = directRx,
             sampledAtMillis = sampledAtMillis,
         )
     }

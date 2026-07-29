@@ -251,7 +251,6 @@ class ShadowsocksVpnService : VpnService() {
                     publishTunnelState(
                         TunnelState(
                             status = TunnelStatus.Connected,
-                            message = "VPN active via 127.0.0.1:${profile.localPort}",
                             localPort = profile.localPort,
                             traffic = initialTraffic,
                         ),
@@ -352,7 +351,6 @@ class ShadowsocksVpnService : VpnService() {
                 publishTunnelState(
                     TunnelState(
                         status = TunnelStatus.Connected,
-                        message = "VPN active via 127.0.0.1:${profile.localPort}",
                         localPort = profile.localPort,
                         traffic = current,
                     ),
@@ -365,7 +363,6 @@ class ShadowsocksVpnService : VpnService() {
     private fun refreshNotification(traffic: TrafficSnapshot, profile: ProfileEntity) {
         val state = TunnelState(
             status = TunnelStatus.Connected,
-            message = "VPN active via 127.0.0.1:${profile.localPort}",
             localPort = profile.localPort,
             traffic = traffic,
         )

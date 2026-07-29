@@ -7,8 +7,11 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.text.format.Formatter
+import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import com.github.shadowsocks.coreapp.R
 
 class ServiceNotification(
     private val context: Context,
@@ -62,13 +65,33 @@ class ServiceNotification(
         return NotificationCompat.Builder(context, CHANNEL_ID).apply {
             openAppIntent?.let { setContentIntent(it) }
             quickSwitchIntent?.let { addAction(0, "Switch", it) }
+            if (state.status == TunnelStatus.Connected) {
+                setStyle(NotificationCompat.DecoratedCustomViewStyle())
+                setCustomBigContentView(buildTrafficView(state))
+            }
         }
             .setSmallIcon(smallIcon)
             .setContentTitle("shadowsocks R")
-            .setContentText(formatNotificationText(state))
+            .setContentText(formatCompactText(state))
             .setOngoing(state.status == TunnelStatus.Connecting || state.status == TunnelStatus.Connected)
             .addAction(0, "Stop", stopIntent)
             .build()
+    }
+
+    private fun buildTrafficView(state: TunnelState): RemoteViews {
+        val t = state.traffic
+        return RemoteViews(context.packageName, R.layout.notification_traffic).apply {
+            setTextViewText(R.id.notification_tx, formatSize(t.txTotalBytes + t.directTxTotalBytes))
+            setTextViewText(R.id.notification_rx, formatSize(t.rxTotalBytes + t.directRxTotalBytes))
+            setTextViewText(
+                R.id.notification_tx_rate,
+                formatSpeed(t.txRateBytesPerSecond + t.directTxRateBytesPerSecond),
+            )
+            setTextViewText(
+                R.id.notification_rx_rate,
+                formatSpeed(t.rxRateBytesPerSecond + t.directRxRateBytesPerSecond),
+            )
+        }
     }
 
     private fun activityIntent(className: String): Intent? {
@@ -81,17 +104,19 @@ class ServiceNotification(
         }
     }
 
-    private fun formatNotificationText(state: TunnelState): String {
-        if (state.status != TunnelStatus.Connected) return state.message ?: state.status.name
-        val tx = state.traffic.txRateBytesPerSecond
-        val rx = state.traffic.rxRateBytesPerSecond
-        if (tx == 0L && rx == 0L) return state.message ?: state.status.name
-        val txText = formatSpeed(tx)
-        val rxText = formatSpeed(rx)
-        return "↑$txText ↓$rxText"
+    private fun formatCompactText(state: TunnelState): String {
+        if (state.status != TunnelStatus.Connected) return state.status.name
+        val t = state.traffic
+        val txSpeed = formatSpeed(t.txRateBytesPerSecond + t.directTxRateBytesPerSecond)
+        val rxSpeed = formatSpeed(t.rxRateBytesPerSecond + t.directRxRateBytesPerSecond)
+        return "↑$txSpeed ↓$rxSpeed"
+    }
+
+    private fun formatSize(bytes: Long): String {
+        return Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0L))
     }
 
     private fun formatSpeed(bytesPerSecond: Long): String {
-        return android.text.format.Formatter.formatShortFileSize(context, bytesPerSecond.coerceAtLeast(0L)) + "/s"
+        return formatSize(bytesPerSecond) + "/s"
     }
 }

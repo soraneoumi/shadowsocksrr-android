@@ -29,6 +29,7 @@ class Shadowsocks : AppCompatActivity() {
     private lateinit var rxView: TextView
     private lateinit var txRateView: TextView
     private lateinit var rxRateView: TextView
+    private var trafficMode = 0
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
@@ -51,6 +52,12 @@ class Shadowsocks : AppCompatActivity() {
         rxView = findViewById(R.id.rx)
         txRateView = findViewById(R.id.txRate)
         rxRateView = findViewById(R.id.rxRate)
+        trafficMode = getPreferences(MODE_PRIVATE).getInt("traffic_mode", 0)
+        statView.setOnClickListener {
+            trafficMode = (trafficMode + 1) % 3
+            getPreferences(MODE_PRIVATE).edit().putInt("traffic_mode", trafficMode).apply()
+            renderTunnelState(AppServices.tunnelController.state.value)
+        }
         fab = findViewById(R.id.fab)
 
         fab.setOnClickListener {
@@ -103,7 +110,12 @@ class Shadowsocks : AppCompatActivity() {
     }
 
     private fun renderTunnelState(state: TunnelState) {
-        connectionView.text = state.message ?: "Idle"
+        connectionView.text = when {
+            state.status != TunnelStatus.Connected -> state.message ?: "Idle"
+            trafficMode == 1 -> "Direct"
+            trafficMode == 2 -> "Total"
+            else -> "Proxy"
+        }
         val connected = state.status == TunnelStatus.Connected
         statView.visibility = if (connected) View.VISIBLE else View.GONE
         fab.setImageResource(
@@ -113,10 +125,27 @@ class Shadowsocks : AppCompatActivity() {
                 else -> R.drawable.ic_start_idle
             },
         )
-        txView.text = formatBytes(state.traffic.txTotalBytes)
-        rxView.text = formatBytes(state.traffic.rxTotalBytes)
-        txRateView.text = formatRate(state.traffic.txRateBytesPerSecond)
-        rxRateView.text = formatRate(state.traffic.rxRateBytesPerSecond)
+        val t = state.traffic
+        when (trafficMode) {
+            1 -> {
+                txView.text = formatBytes(t.directTxTotalBytes)
+                rxView.text = formatBytes(t.directRxTotalBytes)
+                txRateView.text = formatRate(t.directTxRateBytesPerSecond)
+                rxRateView.text = formatRate(t.directRxRateBytesPerSecond)
+            }
+            2 -> {
+                txView.text = formatBytes(t.txTotalBytes + t.directTxTotalBytes)
+                rxView.text = formatBytes(t.rxTotalBytes + t.directRxTotalBytes)
+                txRateView.text = formatRate(t.txRateBytesPerSecond + t.directTxRateBytesPerSecond)
+                rxRateView.text = formatRate(t.rxRateBytesPerSecond + t.directRxRateBytesPerSecond)
+            }
+            else -> {
+                txView.text = formatBytes(t.txTotalBytes)
+                rxView.text = formatBytes(t.rxTotalBytes)
+                txRateView.text = formatRate(t.txRateBytesPerSecond)
+                rxRateView.text = formatRate(t.rxRateBytesPerSecond)
+            }
+        }
     }
 
     private fun formatBytes(bytes: Long): String = Formatter.formatShortFileSize(this, bytes.coerceAtLeast(0L))

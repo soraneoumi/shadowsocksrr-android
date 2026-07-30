@@ -7,7 +7,8 @@ plugins {
 }
 
 val ssrrLocalProjectDir = rootProject.projectDir.parentFile.resolve("shadowsocksrr-local-rust")
-val ssrrLocalJniLibsDir = layout.buildDirectory.dir("generated/ssrrLocal/jniLibs")
+val ssrrLocalDebugJniLibsDir = layout.buildDirectory.dir("generated/ssrrLocal/debug/jniLibs")
+val ssrrLocalReleaseJniLibsDir = layout.buildDirectory.dir("generated/ssrrLocal/release/jniLibs")
 val hevSocks5TunnelRef = providers.gradleProperty("hevSocks5TunnelRef").orElse("2.15.0")
 val hevSocks5TunnelSourceRoot = layout.buildDirectory.dir("generated/hevSocks5Tunnel/source")
 val hevSocks5TunnelJniDir = hevSocks5TunnelSourceRoot.map { it.dir("jni") }
@@ -53,8 +54,13 @@ android {
 
     sourceSets {
         getByName("main") {
-            jniLibs.srcDir(ssrrLocalJniLibsDir)
             jniLibs.srcDir(hevSocks5TunnelJniLibsDir)
+        }
+        getByName("debug") {
+            jniLibs.srcDir(ssrrLocalDebugJniLibsDir)
+        }
+        getByName("release") {
+            jniLibs.srcDir(ssrrLocalReleaseJniLibsDir)
         }
     }
 
@@ -75,16 +81,54 @@ android {
     }
 }
 
-val buildSsrrLocalArm64 = tasks.register<Exec>("buildSsrrLocalArm64") {
+val buildSsrrLocalDebugArm64 = tasks.register<Exec>("buildSsrrLocalDebugArm64") {
     workingDir = ssrrLocalProjectDir
     environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", ssrrLocalArm64Linker.get())
-    commandLine(cargoExecutable.get(), "build", "--release", "--target", ssrrLocalArm64Target)
+    commandLine(
+        cargoExecutable.get(),
+        "build",
+        "--profile",
+        "profiling",
+        "--target",
+        ssrrLocalArm64Target,
+    )
 }
 
-val copySsrrLocalArm64 = tasks.register<Copy>("copySsrrLocalArm64") {
-    dependsOn(buildSsrrLocalArm64)
-    from(ssrrLocalProjectDir.resolve("target/$ssrrLocalArm64Target/release/shadowsocksrr-local-rust"))
-    into(ssrrLocalJniLibsDir.map { it.dir("arm64-v8a") })
+val copySsrrLocalDebugArm64 = tasks.register<Copy>("copySsrrLocalDebugArm64") {
+    dependsOn(buildSsrrLocalDebugArm64)
+    from(ssrrLocalProjectDir.resolve("target/$ssrrLocalArm64Target/profiling/shadowsocksrr-local-rust"))
+    into(ssrrLocalDebugJniLibsDir.map { it.dir("arm64-v8a") })
+    rename { "libssrr-local.so" }
+}
+
+val hardenedRustConfig = "target.$ssrrLocalArm64Target.rustflags=[" +
+    listOf(
+        "--remap-path-prefix=${ssrrLocalProjectDir.absolutePath}=/src",
+        "--remap-path-prefix=${System.getProperty("user.home")}=/_home",
+    ).joinToString(",") { "\"$it\"" } +
+    "]"
+
+val buildSsrrLocalReleaseArm64 = tasks.register<Exec>("buildSsrrLocalReleaseArm64") {
+    workingDir = ssrrLocalProjectDir
+    environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", ssrrLocalArm64Linker.get())
+    commandLine(
+        cargoExecutable.get(),
+        "build",
+        "--profile",
+        "hardened",
+        "--features",
+        "hardened",
+        "--config",
+        hardenedRustConfig,
+        "--target",
+        ssrrLocalArm64Target,
+    )
+}
+
+val copySsrrLocalReleaseArm64 = tasks.register<Copy>("copySsrrLocalReleaseArm64") {
+    dependsOn(buildSsrrLocalReleaseArm64)
+    from(ssrrLocalProjectDir.resolve("target/$ssrrLocalArm64Target/hardened/shadowsocksrr-local-rust"))
+    into(ssrrLocalReleaseJniLibsDir.map { it.dir("arm64-v8a") })
     rename { "libssrr-local.so" }
 }
 
@@ -127,8 +171,13 @@ val copyHevSocks5TunnelArm64 = tasks.register<Copy>("copyHevSocks5TunnelArm64") 
     into(hevSocks5TunnelJniLibsDir.map { it.dir("arm64-v8a") })
 }
 
-tasks.named("preBuild") {
-    dependsOn(copySsrrLocalArm64)
+tasks.matching { it.name == "preDebugBuild" }.configureEach {
+    dependsOn(copySsrrLocalDebugArm64)
+    dependsOn(copyHevSocks5TunnelArm64)
+}
+
+tasks.matching { it.name == "preReleaseBuild" }.configureEach {
+    dependsOn(copySsrrLocalReleaseArm64)
     dependsOn(copyHevSocks5TunnelArm64)
 }
 

@@ -24,12 +24,6 @@ val ssrrLocalArm64Target = "aarch64-linux-android"
 val ssrrLocalArm64Linker = androidSdkDir.map { sdk ->
     "$sdk/ndk/$androidNdkVersion/toolchains/llvm/prebuilt/$ndkHostTag/bin/aarch64-linux-android26-clang"
 }
-val ssrrLocalArm64RustFlags = listOf(
-    "--cfg aes_armv8",
-    "--cfg polyval_armv8",
-    "-C target-feature=+aes",
-)
-    .joinToString(" ")
 
 android {
     namespace = "com.github.shadowsocks.nativebridge"
@@ -84,7 +78,6 @@ android {
 val buildSsrrLocalArm64 = tasks.register<Exec>("buildSsrrLocalArm64") {
     workingDir = ssrrLocalProjectDir
     environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", ssrrLocalArm64Linker.get())
-    environment("RUSTFLAGS", ssrrLocalArm64RustFlags)
     commandLine(cargoExecutable.get(), "build", "--release", "--target", ssrrLocalArm64Target)
 }
 

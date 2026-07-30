@@ -24,8 +24,8 @@ class Tun2SocksRunnerTest {
         assertContains(config, "  address: '127.0.0.1'")
         assertContains(config, "  port: 1080")
         assertContains(config, "  udp: 'udp'")
-        assertContains(config, "  task-stack-size: 2162688")
-        assertContains(config, "  tcp-buffer-size: 2097152")
+        assertContains(config, "  task-stack-size: 131072")
+        assertContains(config, "  tcp-buffer-size: 65536")
         assertContains(config, "  log-level: error")
         assertFalse("DNS must stay on the SOCKS5 UDP path, not hev mapdns:\n$config", config.contains("mapdns:"))
     }

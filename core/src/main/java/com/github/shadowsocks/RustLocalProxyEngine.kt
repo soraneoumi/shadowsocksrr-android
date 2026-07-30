@@ -347,7 +347,11 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendLine()
         appendLine("[local]")
         appendTomlString("listen", "127.0.0.1:$localPort")
-        appendLine("read_buffer_size = 1048576")
+        // Rust relay allocates ~8 buffers of this size per TCP connection; 1 MiB thrashed the CPU cache.
+        appendLine("read_buffer_size = 262144")
+        // Long-haul routes need headroom so the remote receive window does not slam
+        // shut; a queue only grows this far while actually congested.
+        appendLine("relay_backlog_size = 4194304")
         appendLine()
         appendLine("[control]")
         appendTomlString("listen", controlSocketPath)

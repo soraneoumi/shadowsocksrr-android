@@ -1,6 +1,7 @@
 package com.github.shadowsocks.nativebridge
 
 import android.content.Context
+import android.os.Process
 import android.os.SystemClock
 import android.util.Log
 import java.io.File
@@ -33,8 +34,8 @@ internal fun buildHevSocks5TunnelConfig(config: Tun2SocksConfig): String {
         appendLine("  port: $port")
         appendLine("  udp: 'udp'")
         appendLine("misc:")
-        appendLine("  task-stack-size: 2162688")
-        appendLine("  tcp-buffer-size: 2097152")
+        appendLine("  task-stack-size: 131072")
+        appendLine("  tcp-buffer-size: 65536")
         appendLine("  udp-read-write-timeout: 30000")
         appendLine("  log-file: stderr")
         appendLine("  log-level: error")
@@ -140,6 +141,9 @@ class Tun2SocksRunner(
         }
 
         private fun runTunnel() {
+            // This thread blocks in hev_socks5_tunnel_main and carries the whole lwIP TCP/IP stack
+            // (lwIP is built NO_SYS=1, so all IO, timers and per-session coroutines run here).
+            runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_DISPLAY) }
             Log.i(TAG, "Starting hev-socks5-tunnel: ${configFile.absolutePath}")
             val startedAt = SystemClock.elapsedRealtime()
             val exitCode = runCatching {

@@ -42,6 +42,16 @@ class RustLocalProxyEngine(
     private var configFile: File? = null
     private var controlSocketFile: File? = null
     private var protectSocketFile: File? = null
+    private var tunSocketFile: File? = null
+
+    /**
+     * Whether this session's config actually asked ssrr-local to take a tun fd.
+     * Callers branch on this rather than re-reading the setting: a toggle
+     * flipped between writing the config and establishing the VPN would
+     * otherwise leave one side waiting for a handshake the other never starts.
+     */
+    val builtinTunEnabled: Boolean
+        get() = tunSocketFile != null
 
     override suspend fun start(config: ProxyEngineConfig): Result<Unit> = withContext(dispatcher) {
         stop().getOrThrow()
@@ -66,6 +76,8 @@ class RustLocalProxyEngine(
             val profileConfig = File(workingDirectory, "config-${profile.localPort}.toml")
             val controlSocket = File(workingDirectory, "control-${profile.localPort}.sock")
             val protectSocket = File(workingDirectory, "protect-${profile.localPort}.sock")
+            val tunSocket = File(workingDirectory, "tun-${profile.localPort}.sock")
+            val useBuiltinTun = appSettings.useBuiltinTun
             profileConfig.writeText(
                 profile.toSsrrLocalToml(
                     serverRemote = profile.toServerRemoteEndpoint(),
@@ -73,12 +85,14 @@ class RustLocalProxyEngine(
                     protectSocketPath = protectSocket.absolutePath,
                     customAclFile = routeAclFile.takeIf { hasRouteAcl },
                     vpnMtu = appSettings.vpnMtu,
+                    tunFdSocketPath = tunSocket.absolutePath.takeIf { useBuiltinTun },
                 ),
                 Charsets.UTF_8,
             )
             configFile = profileConfig
             controlSocketFile = controlSocket
             protectSocketFile = protectSocket
+            tunSocketFile = tunSocket.takeIf { useBuiltinTun }
 
             val started = ProcessBuilder(
                 executable.absolutePath,
@@ -117,14 +131,56 @@ class RustLocalProxyEngine(
         }
     }
 
+    // ssrr-local binds the tun fd socket from its own task after `start()` returns, so
+    // connecting has to retry until that task catches up instead of failing on the first
+    // ECONNREFUSED/ENOENT.
+    suspend fun attachTunFd(fd: java.io.FileDescriptor): Result<Unit> = withContext(dispatcher) {
+        runCatching {
+            val socketFile = tunSocketFile ?: error("Built-in tun is not enabled for this session.")
+            val deadline = SystemClock.elapsedRealtime() + TUN_FD_ATTACH_TIMEOUT_MILLIS
+            var lastError: Throwable? = null
+            while (SystemClock.elapsedRealtime() < deadline) {
+                if (process?.isAlive != true) {
+                    error("ssrr-local exited before accepting the tun descriptor.")
+                }
+                try {
+                    LocalSocket().use { socket ->
+                        socket.connect(
+                            LocalSocketAddress(
+                                socketFile.absolutePath,
+                                LocalSocketAddress.Namespace.FILESYSTEM,
+                            ),
+                        )
+                        // The fd only rides along with the next write, and a zero-length
+                        // write carries no ancillary data, so one payload byte is required.
+                        socket.setFileDescriptorsForSend(arrayOf(fd))
+                        socket.outputStream.write(1)
+                        socket.outputStream.flush()
+                        val ack = socket.inputStream.read()
+                        if (ack != 1) {
+                            error("ssrr-local did not acknowledge the tun descriptor (ack=$ack).")
+                        }
+                    }
+                    return@runCatching
+                } catch (error: IOException) {
+                    lastError = error
+                    delay(TUN_FD_ATTACH_RETRY_DELAY_MILLIS)
+                }
+            }
+            throw IOException("Timed out attaching the tun descriptor to ssrr-local", lastError)
+        }
+    }
+
     override suspend fun stop(): Result<Unit> = withContext(dispatcher) {
         runCatching {
             val current = process
             val controlSocket = controlSocketFile
             val protectSocketPath = protectSocketFile
+            val tunSocketPath = tunSocketFile
             process = null
             controlSocketFile = null
             protectSocketFile = null
+            tunSocketFile = null
             closeProtectSocket()
             current?.stopProcess()
             joinDrainer(protectThread)
@@ -135,6 +191,7 @@ class RustLocalProxyEngine(
             stderrThread = null
             runCatching { controlSocket?.delete() }
             runCatching { protectSocketPath?.delete() }
+            runCatching { tunSocketPath?.delete() }
             Unit
         }
     }
@@ -316,6 +373,8 @@ class RustLocalProxyEngine(
         const val START_TIMEOUT_MILLIS = 3_000L
         const val READY_CONNECT_TIMEOUT_MILLIS = 100L
         const val READY_RETRY_DELAY_MILLIS = 50L
+        const val TUN_FD_ATTACH_TIMEOUT_MILLIS = 3_000L
+        const val TUN_FD_ATTACH_RETRY_DELAY_MILLIS = 50L
         const val PROCESS_STOP_TIMEOUT_MILLIS = 1_000L
         const val PROTECT_RECONNECT_DELAY_MILLIS = 100L
         val NETWORK_CHANGED_COMMAND = "network_changed\n".toByteArray(Charsets.UTF_8)
@@ -340,6 +399,7 @@ internal fun ProfileEntity.toSsrrLocalToml(
     protectSocketPath: String,
     customAclFile: File?,
     vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
+    tunFdSocketPath: String? = null,
 ): String {
     return buildString {
         appendLine("[logging]")
@@ -357,6 +417,15 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendTomlString("listen", controlSocketPath)
         appendTomlString("protect_path", protectSocketPath)
         appendLine()
+        // Omitted entirely when disabled: ssrr-local only waits for a tun fd once
+        // tun.fd_path is non-empty, so a stray section here would hang it forever.
+        if (tunFdSocketPath != null) {
+            appendLine("[tun]")
+            appendTomlString("fd_path", tunFdSocketPath)
+            appendLine("mtu = $vpnMtu")
+            appendLine("shards = 3")
+            appendLine()
+        }
         appendLine("[server]")
         appendTomlString("remote", serverRemote)
         appendTomlString("cipher", method.trim().lowercase())

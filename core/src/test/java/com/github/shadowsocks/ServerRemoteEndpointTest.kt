@@ -2,6 +2,7 @@ package com.github.shadowsocks
 
 import com.github.shadowsocks.core.data.entity.ProfileEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -86,6 +87,45 @@ class ServerRemoteEndpointTest {
         )
 
         assertTrue(toml.contains("udp_packet_size = 9000"))
+    }
+
+    @Test
+    fun runtimeTomlIncludesTunSectionWhenBuiltinTunEnabled() {
+        val toml = ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 9000,
+            tunFdSocketPath = "/tmp/tun-1080.sock",
+        )
+
+        assertTrue(toml.contains("[tun]\n"))
+        assertTrue(toml.contains("fd_path = \"/tmp/tun-1080.sock\""))
+        assertTrue(toml.contains("mtu = 9000"))
+        assertTrue(toml.contains("shards = 3"))
+    }
+
+    @Test
+    fun runtimeTomlOmitsTunSectionWhenBuiltinTunDisabled() {
+        val toml = ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 9000,
+        )
+
+        assertFalse(toml.contains("[tun]"))
+        assertFalse(toml.contains("fd_path"))
     }
 
     @Test

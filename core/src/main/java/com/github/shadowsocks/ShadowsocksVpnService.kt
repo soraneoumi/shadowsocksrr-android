@@ -227,7 +227,7 @@ class ShadowsocksVpnService : VpnService() {
                         activeEngine = null
                         return@launch
                     }
-                    val vpnResult = runCatching { establishVpn(profile, generation) }
+                    val vpnResult = runCatching { establishVpn(profile, generation, candidateEngine) }
                     if (vpnResult.isFailure) {
                         candidateEngine.stop()
                         activeEngine = null
@@ -386,7 +386,7 @@ class ShadowsocksVpnService : VpnService() {
         vpnInterface = null
     }
 
-    private fun createEngine(): LocalProxyEngine {
+    private fun createEngine(): RustLocalProxyEngine {
         return RustLocalProxyEngine(
             context = this,
             validator = validator,
@@ -428,24 +428,28 @@ class ShadowsocksVpnService : VpnService() {
         }
     }
 
-    private fun establishVpn(profile: ProfileEntity, generation: Int) {
+    private suspend fun establishVpn(profile: ProfileEntity, generation: Int, runtimeEngine: RustLocalProxyEngine) {
         try {
             val vpnMtu = AppServices.appSettingsStore.readVpnMtuBlocking()
             val tun = buildTunnel(profile, vpnMtu)
             vpnInterface = tun
-            tun2SocksRunner.start(
-                config = tun2SocksConfig(
-                    profile = profile,
-                    vpnMtu = vpnMtu,
-                ),
-                tunFileDescriptor = tun.fileDescriptor,
-                onFatal = { error ->
-                    scope.launch {
-                        failRunningTunnel(profile, error, generation)
-                    }
-                },
-            )
-                .getOrThrow()
+            if (runtimeEngine.builtinTunEnabled) {
+                runtimeEngine.attachTunFd(tun.fileDescriptor).getOrThrow()
+            } else {
+                tun2SocksRunner.start(
+                    config = tun2SocksConfig(
+                        profile = profile,
+                        vpnMtu = vpnMtu,
+                    ),
+                    tunFileDescriptor = tun.fileDescriptor,
+                    onFatal = { error ->
+                        scope.launch {
+                            failRunningTunnel(profile, error, generation)
+                        }
+                    },
+                )
+                    .getOrThrow()
+            }
         } catch (error: Throwable) {
             closeVpnStack()
             throw error

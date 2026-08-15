@@ -37,6 +37,7 @@ class RustLocalProxyEngine(
     private var stdoutThread: Thread? = null
     private var stderrThread: Thread? = null
     private var protectThread: Thread? = null
+    private var exitWatchThread: Thread? = null
     @Volatile
     private var protectSocket: LocalSocket? = null
     private var configFile: File? = null
@@ -171,6 +172,38 @@ class RustLocalProxyEngine(
         }
     }
 
+    /**
+     * Watches for an exit of the ssrr-local process that this engine did not
+     * ask for, and reports its exit code.
+     *
+     * Nothing else notices: the VPN interface outlives the process, so a
+     * crash, an OOM kill, or a fatal runtime error leaves the tunnel looking
+     * connected while every packet is dropped. Callers use this the same way
+     * the hev path uses its own fatal callback -- to surface the failure and
+     * tear the tunnel down.
+     *
+     * Only the exit code is reported. ssrr-local's own diagnostics stay in
+     * logcat, where they belong.
+     */
+    fun watchForUnexpectedExit(onExit: (Int) -> Unit) {
+        val watched = process ?: error("ssrr-local is not running.")
+        exitWatchThread = thread(
+            start = true,
+            isDaemon = true,
+            name = "ssrr-local-exit",
+        ) {
+            val code = try {
+                watched.waitFor()
+            } catch (_: InterruptedException) {
+                return@thread
+            }
+            // `stop()` clears `process` before destroying it, so the reference
+            // still matching means nobody asked for this exit.
+            if (process !== watched) return@thread
+            onExit(code)
+        }
+    }
+
     override suspend fun stop(): Result<Unit> = withContext(dispatcher) {
         runCatching {
             val current = process
@@ -186,9 +219,11 @@ class RustLocalProxyEngine(
             joinDrainer(protectThread)
             joinDrainer(stdoutThread)
             joinDrainer(stderrThread)
+            joinDrainer(exitWatchThread)
             protectThread = null
             stdoutThread = null
             stderrThread = null
+            exitWatchThread = null
             runCatching { controlSocket?.delete() }
             runCatching { protectSocketPath?.delete() }
             runCatching { tunSocketPath?.delete() }

@@ -450,6 +450,18 @@ class ShadowsocksVpnService : VpnService() {
                 )
                     .getOrThrow()
             }
+            // ssrr-local carries the whole tunnel in both modes, and the VPN
+            // interface stays up if it dies, so without this the tunnel keeps
+            // reporting Connected while dropping every packet.
+            runtimeEngine.watchForUnexpectedExit { code ->
+                scope.launch {
+                    failRunningTunnel(
+                        profile,
+                        IllegalStateException("ssrr-local exited unexpectedly with code $code."),
+                        generation,
+                    )
+                }
+            }
         } catch (error: Throwable) {
             closeVpnStack()
             throw error

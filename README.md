@@ -8,7 +8,6 @@ Kotlin编写的现代（误）SSRR安卓客户端
 本客户端仅包含UI部分代码，不包含协议运行时二进制。完整运行时由以下外部二进制提供：
 
 - `libssrr-local.so`
-- `libhev-socks5-tunnel.so`
 
 因不包含私有二进制，本项目不能直接开箱使用。
 
@@ -36,7 +35,6 @@ This project uses the following open source libraries and references:
 - [Material Components for Android](https://github.com/material-components/material-components-android) for Material Design UI components.
 - [barcodescanner](https://github.com/dm77/barcodescanner), an Android wrapper around [ZXing](https://github.com/zxing/zxing), for QR code scanning.
 - [Robolectric](https://github.com/robolectric/robolectric), [JUnit 4](https://github.com/junit-team/junit4), [AndroidX Test](https://github.com/android/android-test), and [Espresso](https://github.com/android/android-test) for local and instrumentation testing.
-- [hev-socks5-tunnel](https://github.com/heiher/hev-socks5-tunnel) as the TUN forwarding runtime.
 
 ## License
 
@@ -59,12 +57,11 @@ The project-level GPL notice applies to the source code in this repository. Thir
 ### MIT References And Test Dependencies
 
 - Robolectric.
-- hev-socks5-tunnel is built from its upstream GitHub source during native builds; generated binaries are not committed here.
 
 ### EPL-1.0 Test Dependency
 
 - JUnit 4, used for tests.
 
-Declared dependency license information was checked against direct Gradle plugin/dependency declarations and Maven POM/project license metadata. Runtime references are listed separately from direct Gradle dependencies. Runtime binaries for `libssrr-local.so` and `libhev-socks5-tunnel.so` are not committed here.
+Declared dependency license information was checked against direct Gradle plugin/dependency declarations and Maven POM/project license metadata. Runtime references are listed separately from direct Gradle dependencies. Runtime binaries for `libssrr-local.so` are not committed here.
 
 Third-party and upstream notices are listed in `THIRD_PARTY_NOTICES.md`.

@@ -2,7 +2,6 @@ package com.github.shadowsocks
 
 import com.github.shadowsocks.core.data.entity.ProfileEntity
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -62,6 +61,7 @@ class ServerRemoteEndpointTest {
             protectSocketPath = "/tmp/protect.sock",
             customAclFile = File("/tmp/runtime.acl"),
             vpnMtu = 1500,
+            tunFdSocketPath = "/tmp/tun.sock",
         )
 
         assertTrue(toml.contains("[dns]\n"))
@@ -84,13 +84,14 @@ class ServerRemoteEndpointTest {
             protectSocketPath = "/tmp/protect.sock",
             customAclFile = null,
             vpnMtu = 9000,
+            tunFdSocketPath = "/tmp/tun.sock",
         )
 
         assertTrue(toml.contains("udp_packet_size = 9000"))
     }
 
     @Test
-    fun runtimeTomlIncludesTunSectionWhenBuiltinTunEnabled() {
+    fun runtimeTomlIncludesTunSection() {
         val toml = ProfileEntity(
             localPort = 1080,
             host = "example.com",
@@ -111,24 +112,6 @@ class ServerRemoteEndpointTest {
     }
 
     @Test
-    fun runtimeTomlOmitsTunSectionWhenBuiltinTunDisabled() {
-        val toml = ProfileEntity(
-            localPort = 1080,
-            host = "example.com",
-            remotePort = 443,
-        ).toSsrrLocalToml(
-            serverRemote = "example.com:443",
-            controlSocketPath = "/tmp/control.sock",
-            protectSocketPath = "/tmp/protect.sock",
-            customAclFile = null,
-            vpnMtu = 9000,
-        )
-
-        assertFalse(toml.contains("[tun]"))
-        assertFalse(toml.contains("fd_path"))
-    }
-
-    @Test
     fun runtimeTomlEnablesTls13UdpResume0Rtt() {
         val toml = ProfileEntity(
             localPort = 1080,
@@ -142,6 +125,7 @@ class ServerRemoteEndpointTest {
             protectSocketPath = "/tmp/protect.sock",
             customAclFile = null,
             vpnMtu = 1500,
+            tunFdSocketPath = "/tmp/tun.sock",
         )
 
         assertTrue(toml.contains("[obfs.udp]\n"))

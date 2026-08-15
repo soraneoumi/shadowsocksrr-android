@@ -22,7 +22,6 @@ import kotlinx.coroutines.runBlocking
 data class AppSettings(
     val autoConnect: Boolean = false,
     val vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
-    val useBuiltinTun: Boolean = true,
     val chinaIpv4RouteUrl: String = "",
     val chinaIpv6RouteUrl: String = "",
     val gfwListUrl: String = "",
@@ -45,15 +44,12 @@ class AppSettingsStore(
     )
     private val autoConnectKey = booleanPreferencesKey("auto_connect")
     private val vpnMtuKey = intPreferencesKey("vpn_mtu")
-    private val useBuiltinTunKey = booleanPreferencesKey("use_builtin_tun")
     private val chinaIpv4RouteUrlKey = stringPreferencesKey("china_ipv4_route_url")
     private val chinaIpv6RouteUrlKey = stringPreferencesKey("china_ipv6_route_url")
     private val gfwListUrlKey = stringPreferencesKey("gfwlist_url")
     private val customAclUrlKey = stringPreferencesKey("custom_acl_url")
     @Volatile
     private var pendingVpnMtu: Int? = null
-    @Volatile
-    private var pendingUseBuiltinTun: Boolean? = null
     private val stateFlow = MutableStateFlow(AppSettings())
     val state: StateFlow<AppSettings> = stateFlow.asStateFlow()
 
@@ -64,18 +60,13 @@ class AppSettingsStore(
                 AppSettings(
                     autoConnect = prefs[autoConnectKey] ?: false,
                     vpnMtu = normalizeVpnMtu(prefs[vpnMtuKey]),
-                    useBuiltinTun = prefs[useBuiltinTunKey] ?: true,
                     chinaIpv4RouteUrl = prefs[chinaIpv4RouteUrlKey].orEmpty(),
                     chinaIpv6RouteUrl = prefs[chinaIpv6RouteUrlKey].orEmpty(),
                     gfwListUrl = prefs[gfwListUrlKey].orEmpty(),
                     customAclUrl = prefs[customAclUrlKey].orEmpty(),
                 ),
             )
-            val withPendingVpnMtu = pendingVpnMtu?.let { loaded.copy(vpnMtu = it) } ?: loaded
-            stateFlow.update {
-                pendingUseBuiltinTun?.let { value -> withPendingVpnMtu.copy(useBuiltinTun = value) }
-                    ?: withPendingVpnMtu
-            }
+            stateFlow.update { pendingVpnMtu?.let { mtu -> loaded.copy(vpnMtu = mtu) } ?: loaded }
         }
     }
 
@@ -107,15 +98,6 @@ class AppSettingsStore(
             normalizeVpnMtu(store.data.first()[vpnMtuKey])
         }
     }
-
-    fun setUseBuiltinTun(enabled: Boolean) {
-        pendingUseBuiltinTun = enabled
-        stateFlow.value = stateFlow.value.copy(useBuiltinTun = enabled)
-        scope.launch {
-            store.edit { prefs -> prefs[useBuiltinTunKey] = enabled }
-        }
-    }
-
 
     fun setChinaIpv4RouteUrl(url: String) {
         val value = url.trim()

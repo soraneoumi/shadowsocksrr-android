@@ -45,15 +45,6 @@ class RustLocalProxyEngine(
     private var protectSocketFile: File? = null
     private var tunSocketFile: File? = null
 
-    /**
-     * Whether this session's config actually asked ssrr-local to take a tun fd.
-     * Callers branch on this rather than re-reading the setting: a toggle
-     * flipped between writing the config and establishing the VPN would
-     * otherwise leave one side waiting for a handshake the other never starts.
-     */
-    val builtinTunEnabled: Boolean
-        get() = tunSocketFile != null
-
     override suspend fun start(config: ProxyEngineConfig): Result<Unit> = withContext(dispatcher) {
         stop().getOrThrow()
         try {
@@ -78,7 +69,6 @@ class RustLocalProxyEngine(
             val controlSocket = File(workingDirectory, "control-${profile.localPort}.sock")
             val protectSocket = File(workingDirectory, "protect-${profile.localPort}.sock")
             val tunSocket = File(workingDirectory, "tun-${profile.localPort}.sock")
-            val useBuiltinTun = appSettings.useBuiltinTun
             profileConfig.writeText(
                 profile.toSsrrLocalToml(
                     serverRemote = profile.toServerRemoteEndpoint(),
@@ -86,14 +76,14 @@ class RustLocalProxyEngine(
                     protectSocketPath = protectSocket.absolutePath,
                     customAclFile = routeAclFile.takeIf { hasRouteAcl },
                     vpnMtu = appSettings.vpnMtu,
-                    tunFdSocketPath = tunSocket.absolutePath.takeIf { useBuiltinTun },
+                    tunFdSocketPath = tunSocket.absolutePath,
                 ),
                 Charsets.UTF_8,
             )
             configFile = profileConfig
             controlSocketFile = controlSocket
             protectSocketFile = protectSocket
-            tunSocketFile = tunSocket.takeIf { useBuiltinTun }
+            tunSocketFile = tunSocket
 
             val started = ProcessBuilder(
                 executable.absolutePath,
@@ -178,9 +168,8 @@ class RustLocalProxyEngine(
      *
      * Nothing else notices: the VPN interface outlives the process, so a
      * crash, an OOM kill, or a fatal runtime error leaves the tunnel looking
-     * connected while every packet is dropped. Callers use this the same way
-     * the hev path uses its own fatal callback -- to surface the failure and
-     * tear the tunnel down.
+     * connected while every packet is dropped. Callers use this to surface
+     * the failure and tear the tunnel down.
      *
      * Only the exit code is reported. ssrr-local's own diagnostics stay in
      * logcat, where they belong.
@@ -434,7 +423,7 @@ internal fun ProfileEntity.toSsrrLocalToml(
     protectSocketPath: String,
     customAclFile: File?,
     vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
-    tunFdSocketPath: String? = null,
+    tunFdSocketPath: String,
 ): String {
     return buildString {
         appendLine("[logging]")
@@ -454,15 +443,11 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendTomlString("listen", controlSocketPath)
         appendTomlString("protect_path", protectSocketPath)
         appendLine()
-        // Omitted entirely when disabled: ssrr-local only waits for a tun fd once
-        // tun.fd_path is non-empty, so a stray section here would hang it forever.
-        if (tunFdSocketPath != null) {
-            appendLine("[tun]")
-            appendTomlString("fd_path", tunFdSocketPath)
-            appendLine("mtu = $vpnMtu")
-            appendLine("shards = 3")
-            appendLine()
-        }
+        appendLine("[tun]")
+        appendTomlString("fd_path", tunFdSocketPath)
+        appendLine("mtu = $vpnMtu")
+        appendLine("shards = 3")
+        appendLine()
         appendLine("[server]")
         appendTomlString("remote", serverRemote)
         appendTomlString("cipher", method.trim().lowercase())

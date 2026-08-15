@@ -5,7 +5,6 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,21 +39,6 @@ class AppSettingsStoreTest {
         store.setVpnMtu(2000)
         assertEquals(9000, store.state.value.vpnMtu)
         assertEquals(9000, store.readVpnMtuBlocking())
-    }
-
-    @Test
-    fun roundTripsUseBuiltinTunSetting() = runBlocking {
-        val application = ApplicationProvider.getApplicationContext<Application>()
-        val store = AppSettingsStore(application, "app_settings_use_builtin_tun.preferences_pb")
-        delay(200)
-
-        assertTrue(store.state.value.useBuiltinTun)
-
-        store.setUseBuiltinTun(false)
-        assertFalse(store.state.value.useBuiltinTun)
-
-        store.setUseBuiltinTun(true)
-        assertTrue(store.state.value.useBuiltinTun)
     }
 
 }

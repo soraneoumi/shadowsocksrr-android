@@ -6,8 +6,6 @@ This repository uses and references open source Android, Kotlin, and network run
 
 | Component | License | Notes |
 | --- | --- | --- |
-| hev-socks5-tunnel | MIT | Built from upstream GitHub source as the native TUN forwarding runtime. |
-| hev JNI bridge | GPL-3.0-or-later | Local JNI bridge code in this repository. |
 | ssrr-local private runtime | Not published here | `libssrr-local.so` and related private runtime artifacts are intentionally excluded from this public repository. |
 
 ## Direct Gradle Plugins And Dependencies

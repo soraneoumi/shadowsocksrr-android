@@ -128,22 +128,6 @@ class ShadowsocksVpnServiceTest {
     }
 
     @Test
-    fun tun2SocksConfigBuildsHevProxyEndpoint() {
-        val profile = ProfileEntity(
-            localPort = 12000,
-            ipv6 = true,
-        )
-
-        val config = ShadowsocksVpnService.tun2SocksConfig(
-            profile = profile,
-        )
-
-        assertEquals("127.0.0.1:12000", config.socksServerAddress)
-        assertEquals(9000, config.mtu)
-        assertTrue(config.enableUdpRelay)
-    }
-
-    @Test
     fun vpnRouteSpecsUseFullRoutesForAllProxy() {
         val routes = ShadowsocksVpnService.vpnRouteSpecs(
             routeMode = RouteMode.ALL_PROXY,

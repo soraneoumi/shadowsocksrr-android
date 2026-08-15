@@ -23,8 +23,6 @@ import com.github.shadowsocks.core.route.RouteMode
 import com.github.shadowsocks.core.runtime.LocalProxyEngine
 import com.github.shadowsocks.core.runtime.ProxyEngineConfig
 import com.github.shadowsocks.core.runtime.TrafficSnapshot
-import com.github.shadowsocks.nativebridge.Tun2SocksConfig
-import com.github.shadowsocks.nativebridge.Tun2SocksRunner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,18 +70,6 @@ class ShadowsocksVpnService : VpnService() {
 
         internal fun currentPublishedState(): TunnelState = publishedState.get()
 
-        internal fun tun2SocksConfig(
-            profile: ProfileEntity,
-            vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
-        ): Tun2SocksConfig {
-            return Tun2SocksConfig(
-                socksServerAddress = "127.0.0.1:${profile.localPort}",
-                mtu = vpnMtu,
-                enableUdpRelay = true,
-                inet6Address = if (profile.ipv6) "$PRIVATE_VLAN6_CLIENT/$PRIVATE_VLAN6_PREFIX_LENGTH" else null,
-            )
-        }
-
         internal fun vpnRouteSpecs(
             routeMode: RouteMode,
             ipv6: Boolean,
@@ -130,7 +116,6 @@ class ShadowsocksVpnService : VpnService() {
     private val validator = ProfileCompatibilityValidator()
     private lateinit var connectivityManager: ConnectivityManager
     private lateinit var notification: ServiceNotification
-    private lateinit var tun2SocksRunner: Tun2SocksRunner
     private var engine: LocalProxyEngine? = null
     private var trafficJob: Job? = null
     private var vpnInterface: ParcelFileDescriptor? = null
@@ -162,7 +147,6 @@ class ShadowsocksVpnService : VpnService() {
         connectivityManager = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
         notification = ServiceNotification(this)
         notification.ensureChannel()
-        tun2SocksRunner = Tun2SocksRunner(this)
     }
 
     override fun onBind(intent: Intent): IBinder? {
@@ -214,7 +198,7 @@ class ShadowsocksVpnService : VpnService() {
                     return@launch
                 }
                 if (!profile.udpdns) {
-                    failStartup(profile, "VPN mode currently requires UDP DNS for tun2socks forwarding.", generation)
+                    failStartup(profile, "VPN mode currently requires UDP DNS.", generation)
                     return@launch
                 }
 
@@ -381,7 +365,6 @@ class ShadowsocksVpnService : VpnService() {
 
     private fun closeVpnStack() {
         stopNetworkChangeListener()
-        tun2SocksRunner.stop()
         runCatching { vpnInterface?.close() }
         vpnInterface = null
     }
@@ -433,26 +416,10 @@ class ShadowsocksVpnService : VpnService() {
             val vpnMtu = AppServices.appSettingsStore.readVpnMtuBlocking()
             val tun = buildTunnel(profile, vpnMtu)
             vpnInterface = tun
-            if (runtimeEngine.builtinTunEnabled) {
-                runtimeEngine.attachTunFd(tun.fileDescriptor).getOrThrow()
-            } else {
-                tun2SocksRunner.start(
-                    config = tun2SocksConfig(
-                        profile = profile,
-                        vpnMtu = vpnMtu,
-                    ),
-                    tunFileDescriptor = tun.fileDescriptor,
-                    onFatal = { error ->
-                        scope.launch {
-                            failRunningTunnel(profile, error, generation)
-                        }
-                    },
-                )
-                    .getOrThrow()
-            }
-            // ssrr-local carries the whole tunnel in both modes, and the VPN
-            // interface stays up if it dies, so without this the tunnel keeps
-            // reporting Connected while dropping every packet.
+            runtimeEngine.attachTunFd(tun.fileDescriptor).getOrThrow()
+            // ssrr-local carries the whole tunnel, and the VPN interface stays
+            // up if it dies, so without this the tunnel keeps reporting
+            // Connected while dropping every packet.
             runtimeEngine.watchForUnexpectedExit { code ->
                 scope.launch {
                     failRunningTunnel(

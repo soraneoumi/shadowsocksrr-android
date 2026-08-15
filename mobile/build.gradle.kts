@@ -83,8 +83,6 @@ android {
         jniLibs {
             keepDebugSymbols += setOf(
                 "**/libssrr-local.so",
-                "**/libhev-socks5-tunnel.so",
-                "**/libhev-jni.so",
             )
             useLegacyPackaging = true
         }

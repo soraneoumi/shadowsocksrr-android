@@ -128,12 +128,16 @@ class ShadowsocksVpnService : VpnService() {
         .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
         .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
         .build()
+    @Volatile
+    private var underlyingNetwork: Network? = null
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            useUnderlyingNetwork(network)
             scheduleNetworkChangedNotification("available")
         }
 
         override fun onLost(network: Network) {
+            if (underlyingNetwork == network) useUnderlyingNetwork(null)
             scheduleNetworkChangedNotification("lost")
         }
 
@@ -388,9 +392,30 @@ class ShadowsocksVpnService : VpnService() {
 
     private fun stopNetworkChangeListener() {
         networkEventSequence.incrementAndGet()
+        underlyingNetwork = null
         if (!networkCallbackRegistered) return
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         networkCallbackRegistered = false
+    }
+
+    /**
+     * Declares which real network carries the tunnel. The VPN network
+     * otherwise advertises only TRANSPORT_VPN, so an app deciding by
+     * transport or metered state -- a "wifi only" download, say -- cannot see
+     * what is underneath it.
+     *
+     * The request behind this callback excludes VPNs, and the system moves
+     * its default onto a network as that network comes up, so the newest
+     * available one is what the protected sockets are about to use. Null
+     * restores the system default, which is what the framework assumes when
+     * this is never called at all.
+     */
+    private fun useUnderlyingNetwork(network: Network?) {
+        underlyingNetwork = network
+        runCatching { setUnderlyingNetworks(network?.let { arrayOf(it) }) }
+            .onFailure { error ->
+                Log.d(TAG, "Failed to declare the underlying network", error)
+            }
     }
 
     private fun scheduleNetworkChangedNotification(reason: String) {

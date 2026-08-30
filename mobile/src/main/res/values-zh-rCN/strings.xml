@@ -50,10 +50,10 @@
   <string name="share">分享</string>
 
   <string name="dns">DNS</string>
-  <string name="dns_summary">用于解析特殊域名的DNS，如 8.8.8.8:53</string>
+  <string name="dns_summary">通过代理使用的 DNS 服务器</string>
 
   <string name="china_dns">China DNS</string>
-  <string name="china_dns_summary">用于解析一般域名的DNS，如 223.5.5.5:53</string>
+  <string name="china_dns_summary">用于直连解析的 DNS 服务器</string>
   <string name="china_ipv4_route_url">中国 IPv4 路由 URL</string>
   <string name="china_ipv4_route_url_summary">每行一个 IPv4 CIDR 的 TXT 文件。留空使用内置源。</string>
   <string name="china_ipv6_route_url">中国 IPv6 路由 URL</string>

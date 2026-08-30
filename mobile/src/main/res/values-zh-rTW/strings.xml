@@ -45,9 +45,9 @@
   <string name="udp_dns">UDP 轉送</string>
   <string name="udp_dns_summary">向遠端轉送 UDP 封包</string>
   <string name="dns">DNS</string>
-  <string name="dns_summary">用於解析特殊網域名稱的 DNS，如 8.8.8.8:53</string>
+  <string name="dns_summary">透過代理使用的 DNS 伺服器</string>
   <string name="china_dns">China DNS</string>
-  <string name="china_dns_summary">用於解析標準網域名稱的 DNS，如 223.5.5.5:53</string>
+  <string name="china_dns_summary">用於直接解析的 DNS 伺服器</string>
   <string name="quick_switch">切換</string>
   <string name="profiles">設定檔</string>
   <string name="recovery">重設</string>

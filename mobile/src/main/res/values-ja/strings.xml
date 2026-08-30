@@ -44,9 +44,9 @@
   <string name="udp_dns">UDP 転送</string>
   <string name="udp_dns_summary">UDP パケットをリモートへ転送</string>
   <string name="dns">DNS</string>
-  <string name="dns_summary">特殊なドメイン名の解決に使用する DNS。例: 8.8.8.8:53</string>
+  <string name="dns_summary">プロキシ経由で使用する DNS サーバー</string>
   <string name="china_dns">China DNS</string>
-  <string name="china_dns_summary">通常のドメイン名の解決に使用する DNS。例: 223.5.5.5:53</string>
+  <string name="china_dns_summary">直接名前解決に使用する DNS サーバー</string>
   <string name="china_ipv4_route_url">中国 IPv4 ルート URL</string>
   <string name="china_ipv4_route_url_summary">1 行に 1 つの IPv4 CIDR を記述した TXT ファイル。空の場合は内蔵ソースを使用します。</string>
   <string name="china_ipv6_route_url">中国 IPv6 ルート URL</string>

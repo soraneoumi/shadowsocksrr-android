@@ -1,6 +1,7 @@
 package com.github.shadowsocks
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class DnsEndpointParserTest {
@@ -21,18 +22,12 @@ class DnsEndpointParserTest {
     }
 
     @Test
-    fun fallsBackToDefaultDnsWhenListIsBlank() {
-        val endpoint = parsePrimaryDnsEndpoint(" , ")
-
-        assertEquals("8.8.8.8", endpoint.host)
-        assertEquals(53, endpoint.port)
-    }
-
-    @Test
-    fun fallsBackToChinaDnsDefaultWhenChinaDnsListIsBlank() {
-        val endpoint = parseChinaDnsEndpoint(" , ")
-
-        assertEquals("223.5.5.5", endpoint.host)
-        assertEquals(53, endpoint.port)
+    fun rejectsBlankOverrideInsteadOfInventingAnAndroidDefault() {
+        assertThrows(IllegalArgumentException::class.java) {
+            parsePrimaryDnsEndpoint(" , ")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            parseChinaDnsEndpoint(" , ")
+        }
     }
 }

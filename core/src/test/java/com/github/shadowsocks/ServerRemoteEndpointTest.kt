@@ -2,6 +2,7 @@ package com.github.shadowsocks
 
 import com.github.shadowsocks.core.data.entity.ProfileEntity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -70,6 +71,27 @@ class ServerRemoteEndpointTest {
         assertTrue(toml.contains("remote = \"8.8.8.8:53\""))
         assertTrue(toml.contains("china = \"223.5.5.5:53\""))
         assertTrue(toml.contains("custom_acl_file = \"/tmp/runtime.acl\""))
+    }
+
+    @Test
+    fun runtimeTomlOmitsDnsOverridesWhenProfileInheritsCoreDefaults() {
+        val toml = ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 1500,
+            tunFdSocketPath = "/tmp/tun.sock",
+        )
+
+        val dnsToml = toml.substringAfter("[dns]\n")
+        assertTrue(dnsToml.contains("virtual_dns = \"172.19.0.2:53\""))
+        assertFalse(dnsToml.lineSequence().any { it.startsWith("remote = ") })
+        assertFalse(dnsToml.lineSequence().any { it.startsWith("china = ") })
     }
 
     @Test

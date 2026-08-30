@@ -3,24 +3,30 @@ package com.github.shadowsocks
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import android.widget.Toast
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
+import androidx.lifecycle.lifecycleScope
 import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
 import com.github.shadowsocks.core.data.entity.ProfileEntity
 import com.github.shadowsocks.preferences.DropDownPreference
 import com.github.shadowsocks.preferences.NumberPickerPreference
 import com.github.shadowsocks.preferences.PasswordEditTextPreference
 import com.github.shadowsocks.preferences.SummaryEditTextPreference
+import kotlinx.coroutines.launch
 
 class ShadowsocksSettings : PreferenceFragmentCompat() {
+    private var coreDnsDefaults: CoreDnsDefaults? = null
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.pref_all, rootKey)
         syncListEntries()
         bindProfile(AppServices.profileRepository.currentProfile.value)
         bindAppSettings(AppServices.appSettingsStore.state.value)
         installListeners()
+        loadCoreDnsDefaults()
     }
 
     override fun onResume() {
@@ -95,9 +101,11 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
         findPreference<SwitchPreferenceCompat>("isUdpDns")?.isChecked = profile.udpdns
         findPreference<SwitchPreferenceCompat>("isUdpDns")?.isEnabled = false
         findPreference<SummaryEditTextPreference>("china_dns")?.apply {
+            fallbackText = coreDnsDefaults?.china
             text = profile.chinaDns
         }
         findPreference<SummaryEditTextPreference>("dns")?.apply {
+            fallbackText = coreDnsDefaults?.remote
             text = profile.dns
         }
     }
@@ -148,8 +156,8 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
                     protocolParam = "",
                     obfs = "tls1.2_ticket_auth",
                     obfsParam = "",
-                    dns = "8.8.8.8:53",
-                    chinaDns = "223.5.5.5:53",
+                    dns = "",
+                    chinaDns = "",
                     ipv6 = false,
                     udpdns = true,
                     proxyApps = false,
@@ -338,5 +346,22 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             isEnabled = supported
             isChecked = profile.udp0Rtt
         }
+    }
+
+    private fun loadCoreDnsDefaults() {
+        lifecycleScope.launch {
+            AppServices.coreDnsDefaultsProvider.load()
+                .onSuccess { defaults ->
+                    coreDnsDefaults = defaults
+                    bindProfile(AppServices.profileRepository.currentProfile.value)
+                }
+                .onFailure { error ->
+                    Log.w(TAG, "Unable to read ssrr-local DNS defaults", error)
+                }
+        }
+    }
+
+    private companion object {
+        const val TAG = "ShadowsocksSettings"
     }
 }

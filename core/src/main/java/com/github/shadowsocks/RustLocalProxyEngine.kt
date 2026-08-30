@@ -53,7 +53,7 @@ class RustLocalProxyEngine(
             if (errors.isNotEmpty()) {
                 error(errors.joinToString(separator = "\n"))
             }
-            val executable = findExecutable()
+            val executable = SsrrLocalExecutable.find(context)
                 ?: error("ssrr-local executable was not found in nativeLibraryDir.")
             val workingDirectory = File(context.noBackupFilesDir, "ssrr-local").apply { mkdirs() }
             val routeMode = RouteMode.fromValue(profile.route)
@@ -261,14 +261,6 @@ class RustLocalProxyEngine(
         )
     }
 
-    private fun findExecutable(): File? {
-        val libDir = File(context.applicationInfo.nativeLibraryDir)
-        return listOf(
-            File(libDir, "libssrr-local.so"),
-            File(libDir, "ssrr-local"),
-        ).firstOrNull { it.canExecute() || it.setExecutable(true, false) }
-    }
-
     private suspend fun waitUntilReady(process: Process, port: Int) {
         val deadline = SystemClock.elapsedRealtime() + START_TIMEOUT_MILLIS
         var lastError: Throwable? = null
@@ -473,8 +465,15 @@ internal fun ProfileEntity.toSsrrLocalToml(
         appendLine()
         appendLine("[dns]")
         appendTomlString("virtual_dns", "172.19.0.2:53")
-        appendTomlString("remote", parsePrimaryDnsEndpoint(dns).toResolvedSocketAddressString())
-        appendTomlString("china", parseChinaDnsEndpoint(chinaDns).toResolvedSocketAddressString())
+        // Empty profile values mean "inherit". The keys must be omitted:
+        // writing empty TOML strings would override the Rust defaults and fail
+        // socket-address validation instead of selecting those defaults.
+        dns.takeIf(String::isNotBlank)?.let {
+            appendTomlString("remote", parsePrimaryDnsEndpoint(it).toResolvedSocketAddressString())
+        }
+        chinaDns.takeIf(String::isNotBlank)?.let {
+            appendTomlString("china", parseChinaDnsEndpoint(it).toResolvedSocketAddressString())
+        }
         appendTomlString("custom_acl_file", customAclFile?.absolutePath.orEmpty())
     }
 }

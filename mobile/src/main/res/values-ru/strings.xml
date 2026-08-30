@@ -44,9 +44,9 @@
   <string name="udp_dns">Проброс UDP</string>
   <string name="udp_dns_summary">Пробрасывать UDP пакеты на удалённый сервер</string>
   <string name="dns">DNS</string>
-  <string name="dns_summary">DNS используется для разрешения конкретного доменного имени, например 8.8.8.8:53</string>
+  <string name="dns_summary">DNS-сервер, используемый через прокси</string>
   <string name="china_dns">China DNS</string>
-  <string name="china_dns_summary">DNS для обычных доменных имён, например 223.5.5.5:53</string>
+  <string name="china_dns_summary">DNS-сервер для прямого разрешения имён</string>
   <string name="china_ipv4_route_url">URL маршрутов IPv4 Китая</string>
   <string name="china_ipv4_route_url_summary">TXT файл с одним IPv4 CIDR в строке. Пустое значение использует встроенный источник.</string>
   <string name="china_ipv6_route_url">URL маршрутов IPv6 Китая</string>

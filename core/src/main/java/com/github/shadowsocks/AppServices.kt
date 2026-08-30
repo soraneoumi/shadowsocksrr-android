@@ -13,6 +13,8 @@ object AppServices {
         private set
     lateinit var appSettingsStore: AppSettingsStore
         private set
+    lateinit var coreDnsDefaultsProvider: CoreDnsDefaultsProvider
+        private set
     lateinit var tunnelController: TunnelController
         private set
 
@@ -21,6 +23,7 @@ object AppServices {
         this.application = application
         profileRepository = RoomProfileRepository(application)
         appSettingsStore = AppSettingsStore(application)
+        coreDnsDefaultsProvider = CoreDnsDefaultsProvider(application)
         frontProxyConfigStore = FrontProxyConfigStore(application)
         tunnelController = TunnelController(profileRepository)
         initialized = true

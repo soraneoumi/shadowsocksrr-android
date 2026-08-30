@@ -79,6 +79,8 @@ class LegacyProfileMigratorTest {
         assertEquals("edge.example.com", result.profiles.single().host)
         assertEquals("legacy-group", result.profiles.single().urlGroup)
         assertTrue(result.profiles.single().proxyApps)
+        assertEquals("8.8.8.8:53", result.profiles.single().dns)
+        assertEquals("223.5.5.5:53", result.profiles.single().chinaDns)
         assertEquals(7, result.selectedProfileId)
 
         databaseFile.delete()

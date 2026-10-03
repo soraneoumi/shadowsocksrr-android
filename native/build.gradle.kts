@@ -20,6 +20,12 @@ val ssrrLocalArm64Target = "aarch64-linux-android"
 val ssrrLocalArm64Linker = androidSdkDir.map { sdk ->
     "$sdk/ndk/$androidNdkVersion/toolchains/llvm/prebuilt/$ndkHostTag/bin/aarch64-linux-android26-clang"
 }
+// Crates with C or assembly sources (sha2's aarch64 asm among them) compile
+// them through cc-rs, which needs the target's C compiler and archiver named
+// explicitly; the linker setting alone does not cover them.
+val ssrrLocalArm64Archiver = androidSdkDir.map { sdk ->
+    "$sdk/ndk/$androidNdkVersion/toolchains/llvm/prebuilt/$ndkHostTag/bin/llvm-ar"
+}
 
 android {
     namespace = "com.github.shadowsocks.nativebridge"
@@ -63,6 +69,8 @@ android {
 val buildSsrrLocalDebugArm64 = tasks.register<Exec>("buildSsrrLocalDebugArm64") {
     workingDir = ssrrLocalProjectDir
     environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", ssrrLocalArm64Linker.get())
+    environment("CC_aarch64_linux_android", ssrrLocalArm64Linker.get())
+    environment("AR_aarch64_linux_android", ssrrLocalArm64Archiver.get())
     commandLine(
         cargoExecutable.get(),
         "build",
@@ -90,6 +98,8 @@ val hardenedRustConfig = "target.$ssrrLocalArm64Target.rustflags=[" +
 val buildSsrrLocalReleaseArm64 = tasks.register<Exec>("buildSsrrLocalReleaseArm64") {
     workingDir = ssrrLocalProjectDir
     environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", ssrrLocalArm64Linker.get())
+    environment("CC_aarch64_linux_android", ssrrLocalArm64Linker.get())
+    environment("AR_aarch64_linux_android", ssrrLocalArm64Archiver.get())
     commandLine(
         cargoExecutable.get(),
         "build",

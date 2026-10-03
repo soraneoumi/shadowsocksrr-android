@@ -1,6 +1,7 @@
 package com.github.shadowsocks.core.compat
 
 import com.github.shadowsocks.core.data.entity.ProfileEntity
+import com.github.shadowsocks.core.protocol.KariCredential
 import com.github.shadowsocks.core.protocol.RuntimeSupportCatalog
 
 class ProfileCompatibilityValidator(
@@ -20,6 +21,9 @@ class ProfileCompatibilityValidator(
         if (profile.password.isBlank()) errors += "Password must not be empty."
         if (profile.remotePort !in 1..65535) errors += "Remote port must be within 1..65535."
         if (profile.localPort !in 1025..MAX_LOCAL_PORT) errors += "Local port must be within 1025..$MAX_LOCAL_PORT."
+        if (KariCredential.isKari(profile.protocol) && KariCredential.parse(profile.protocolParam) == null) {
+            errors += "${KariCredential.PROTOCOL} needs the protocol param ${KariCredential.PARAM_FORMAT}."
+        }
         return errors
     }
 
@@ -36,7 +40,7 @@ class ProfileCompatibilityValidator(
     fun rustCompatibilityErrors(profile: ProfileEntity): List<String> {
         if (isRustCompatible(profile)) return emptyList()
         return listOf(
-            "Embedded runtime requires method=none, auth_akarin/auth_chain_d-e-f, and supported tls ticket obfs.",
+            "Embedded runtime requires method=none, auth_akarin/auth_chain_d-e-f/kari_klwe_sha256, and supported tls ticket obfs.",
         )
     }
 }

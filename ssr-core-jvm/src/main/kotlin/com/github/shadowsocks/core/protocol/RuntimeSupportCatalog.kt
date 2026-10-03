@@ -11,6 +11,7 @@ object RuntimeSupportCatalog {
         "auth_akarin_spec_a",
         "auth_akarin_spec_a_v2",
         "auth_akarin_spec_time_v2",
+        "kari_klwe_sha256",
     )
 
     val rustTargetedObfs: Set<String> = linkedSetOf(

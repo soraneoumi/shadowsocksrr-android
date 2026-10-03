@@ -16,6 +16,7 @@
         <item>auth_akarin_spec_a</item>
         <item>auth_akarin_spec_a_v2</item>
         <item>auth_akarin_spec_time_v2</item>
+        <item>kari_klwe_sha256</item>
     </string-array>
 
     <string-array name="protocol_value">
@@ -26,6 +27,7 @@
         <item>auth_akarin_spec_a</item>
         <item>auth_akarin_spec_a_v2</item>
         <item>auth_akarin_spec_time_v2</item>
+        <item>kari_klwe_sha256</item>
     </string-array>
 
     <string-array name="obfs_entry">

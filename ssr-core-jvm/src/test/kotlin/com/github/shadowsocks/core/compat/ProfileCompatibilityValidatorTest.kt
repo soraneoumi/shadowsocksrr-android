@@ -74,4 +74,39 @@ class ProfileCompatibilityValidatorTest {
 
         assertTrue(errors.isEmpty())
     }
+
+    @Test
+    fun `validation errors accept kari klwe sha256 with a psk credential`() {
+        val errors = validator.validationErrors(
+            ProfileEntity(
+                host = "127.0.0.1",
+                password = "obfs-key",
+                protocol = "kari_klwe_sha256",
+                protocolParam = "0123456789abcdef:" + "ab".repeat(32),
+                obfs = "tls1.3_ticket_auth",
+                method = "none",
+            ),
+        )
+
+        assertTrue(errors.isEmpty())
+    }
+
+    @Test
+    fun `validation errors reject kari klwe sha256 without a well formed credential`() {
+        val errors = validator.validationErrors(
+            ProfileEntity(
+                host = "127.0.0.1",
+                password = "obfs-key",
+                protocol = "kari_klwe_sha256",
+                protocolParam = "64",
+                obfs = "tls1.2_ticket_auth",
+                method = "none",
+            ),
+        )
+
+        assertEquals(
+            listOf("kari_klwe_sha256 needs the protocol param psk_id:psk (16 hex chars, a colon, 64 hex chars)."),
+            errors,
+        )
+    }
 }

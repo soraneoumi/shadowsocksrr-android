@@ -11,6 +11,7 @@ import androidx.preference.SwitchPreferenceCompat
 import androidx.lifecycle.lifecycleScope
 import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
 import com.github.shadowsocks.core.data.entity.ProfileEntity
+import com.github.shadowsocks.core.protocol.KariCredential
 import com.github.shadowsocks.preferences.DropDownPreference
 import com.github.shadowsocks.preferences.NumberPickerPreference
 import com.github.shadowsocks.preferences.PasswordEditTextPreference
@@ -84,6 +85,7 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
         findPreference<SummaryEditTextPreference>("protocol_param")?.apply {
             text = profile.protocolParam
         }
+        bindProtocolParamHint(profile.protocol)
         findPreference<DropDownPreference>("obfs")?.apply {
             value = profile.obfs
             summary = profile.obfs
@@ -108,6 +110,12 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             fallbackText = coreDnsDefaults?.remote
             text = profile.dns
         }
+    }
+
+    /** kari_klwe_sha256 carries its PSK credential in the protocol param; say so where it is typed. */
+    private fun bindProtocolParamHint(protocol: String) {
+        findPreference<SummaryEditTextPreference>("protocol_param")?.fallbackText =
+            if (KariCredential.isKari(protocol)) getString(R.string.protocol_param_summary_kari) else null
     }
 
     private fun bindAppSettings(settings: AppSettings) {
@@ -232,6 +240,7 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             val value = newValue?.toString().orEmpty()
             AppServices.profileRepository.updateCurrentProfile { it.copy(protocol = value) }
             preference.summary = value
+            bindProtocolParamHint(value)
             true
         }
         findPreference<SummaryEditTextPreference>("protocol_param")?.setOnPreferenceChangeListener { preference, newValue ->

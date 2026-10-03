@@ -10,6 +10,7 @@ import android.system.Os
 import android.util.Log
 import com.github.shadowsocks.core.compat.ProfileCompatibilityValidator
 import com.github.shadowsocks.core.data.entity.ProfileEntity
+import com.github.shadowsocks.core.protocol.KariCredential
 import com.github.shadowsocks.core.route.RouteMode
 import com.github.shadowsocks.core.runtime.LocalProxyEngine
 import com.github.shadowsocks.core.runtime.ProxyEngineConfig
@@ -455,14 +456,31 @@ internal fun ProfileEntity.toSsrrLocalToml(
             appendLine("resume_0rtt = ${udp0Rtt}")
             appendLine()
         }
+        // For kari_klwe_sha256 the protocol param is the PSK credential, which
+        // goes into its own table below; `password` stays the obfs key.
+        val kari = if (KariCredential.isKari(protocol)) {
+            requireNotNull(KariCredential.parse(protocolParam)) {
+                "${KariCredential.PROTOCOL} needs the protocol param ${KariCredential.PARAM_FORMAT}"
+            }
+        } else {
+            null
+        }
         appendLine("[protocol]")
         appendTomlString("method", protocol.trim().lowercase())
         appendTomlString("password", password)
-        appendTomlString("protocol_param", protocolParam)
+        if (kari == null) {
+            appendTomlString("protocol_param", protocolParam)
+        }
         appendLine("tcp_mss = 0")
         appendLine("overhead = 4")
         appendLine("udp_packet_size = $vpnMtu")
         appendLine()
+        if (kari != null) {
+            appendLine("[protocol.kari]")
+            appendTomlString("psk_id", kari.pskId)
+            appendTomlString("psk", kari.psk)
+            appendLine()
+        }
         appendLine("[dns]")
         appendTomlString("virtual_dns", "172.19.0.2:53")
         // Empty profile values mean "inherit". The keys must be omitted:

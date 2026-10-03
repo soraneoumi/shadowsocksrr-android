@@ -154,4 +154,53 @@ class ServerRemoteEndpointTest {
         assertTrue(toml.contains("enabled = true"))
         assertTrue(toml.contains("resume_0rtt = true"))
     }
+
+    @Test
+    fun runtimeTomlCarriesTheKariCredentialInItsOwnTable() {
+        val toml = ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+            password = "obfs-key",
+            protocol = "kari_klwe_sha256",
+            protocolParam = "0123456789ABCDEF:" + "AB".repeat(32),
+            obfs = "tls1.3_ticket_auth",
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 1500,
+            tunFdSocketPath = "/tmp/tun.sock",
+        )
+
+        assertTrue(toml.contains("method = \"kari_klwe_sha256\""))
+        assertTrue(toml.contains("password = \"obfs-key\""))
+        assertFalse(toml.lineSequence().any { it.startsWith("protocol_param = ") })
+        val kariTable = toml.substringAfter("[protocol.kari]\n").substringBefore("\n\n")
+        assertEquals(
+            "psk_id = \"0123456789abcdef\"\npsk = \"${"ab".repeat(32)}\"",
+            kariTable,
+        )
+        assertTrue(toml.indexOf("[protocol.kari]") > toml.indexOf("udp_packet_size = 1500"))
+        assertTrue(toml.indexOf("[dns]") > toml.indexOf("[protocol.kari]"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun runtimeTomlRefusesAKariProfileWithoutACredential() {
+        ProfileEntity(
+            localPort = 1080,
+            host = "example.com",
+            remotePort = 443,
+            protocol = "kari_klwe_sha256",
+            protocolParam = "",
+        ).toSsrrLocalToml(
+            serverRemote = "example.com:443",
+            controlSocketPath = "/tmp/control.sock",
+            protectSocketPath = "/tmp/protect.sock",
+            customAclFile = null,
+            vpnMtu = 1500,
+            tunFdSocketPath = "/tmp/tun.sock",
+        )
+    }
 }

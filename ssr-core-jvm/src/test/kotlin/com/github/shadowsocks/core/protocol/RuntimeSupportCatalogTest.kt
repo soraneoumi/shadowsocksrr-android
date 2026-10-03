@@ -18,6 +18,7 @@ class RuntimeSupportCatalogTest {
                 "auth_akarin_spec_a",
                 "auth_akarin_spec_a_v2",
                 "auth_akarin_spec_time_v2",
+                "kari_klwe_sha256",
             ),
             RuntimeSupportCatalog.supportedProtocols(),
         )
@@ -51,5 +52,21 @@ class RuntimeSupportCatalogTest {
         assertTrue(RuntimeSupportCatalog.isObfsImplemented("tls1.3_ticket_auth"))
         assertTrue(RuntimeSupportCatalog.isRustTargeted(profile))
         assertTrue(RuntimeSupportCatalog.runtimeCompatibilityErrors(profile).isEmpty())
+    }
+
+    @Test
+    fun `kari klwe sha256 is implemented over every supported obfs`() {
+        RuntimeSupportCatalog.supportedObfs().forEach { obfs ->
+            val profile = ProfileEntity(
+                host = "127.0.0.1",
+                password = "obfs-key",
+                protocol = "kari_klwe_sha256",
+                protocolParam = "0123456789abcdef:" + "ab".repeat(32),
+                obfs = obfs,
+                method = "none",
+            )
+            assertTrue(RuntimeSupportCatalog.isRustTargeted(profile))
+            assertTrue(RuntimeSupportCatalog.runtimeCompatibilityErrors(profile).isEmpty())
+        }
     }
 }

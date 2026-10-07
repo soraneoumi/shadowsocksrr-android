@@ -6,7 +6,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val ssrrLocalProjectDir = rootProject.projectDir.parentFile.resolve("shadowsocksrr-local-rust")
+// The client crate lives in the shadowsocksrr-rust workspace; cargo runs from the
+// workspace root and writes the binary under its shared target directory.
+val ssrrLocalProjectDir = rootProject.projectDir.parentFile.resolve("shadowsocksrr-rust")
+val ssrrLocalPackage = "shadowsocksrr-local-rust"
 val ssrrLocalDebugJniLibsDir = layout.buildDirectory.dir("generated/ssrrLocal/debug/jniLibs")
 val ssrrLocalReleaseJniLibsDir = layout.buildDirectory.dir("generated/ssrrLocal/release/jniLibs")
 val androidSdkDir = providers.environmentVariable("ANDROID_HOME")
@@ -74,6 +77,8 @@ val buildSsrrLocalDebugArm64 = tasks.register<Exec>("buildSsrrLocalDebugArm64") 
     commandLine(
         cargoExecutable.get(),
         "build",
+        "-p",
+        ssrrLocalPackage,
         "--profile",
         "profiling",
         "--target",
@@ -103,6 +108,8 @@ val buildSsrrLocalReleaseArm64 = tasks.register<Exec>("buildSsrrLocalReleaseArm6
     commandLine(
         cargoExecutable.get(),
         "build",
+        "-p",
+        ssrrLocalPackage,
         "--profile",
         "hardened",
         "--features",

@@ -42,6 +42,8 @@
   <string name="bypass_apps">略過模式</string>
   <string name="auto_connect">自動連線</string>
   <string name="auto_connect_summary">在裝置啟動時啟用 ShadowsocksR</string>
+  <string name="network_auto_switch">依網路自動開關</string>
+  <string name="network_auto_switch_summary">切換到行動數據時連線，切換到 Wi-Fi 時中斷連線</string>
   <string name="udp_dns">UDP 轉送</string>
   <string name="udp_dns_summary">向遠端轉送 UDP 封包</string>
   <string name="dns">DNS</string>

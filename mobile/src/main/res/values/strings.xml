@@ -51,6 +51,8 @@
   <string name="bypass_apps">Bypass Mode</string>
   <string name="auto_connect">Auto Connect</string>
   <string name="auto_connect_summary">Enable ShadowsocksR on startup</string>
+  <string name="network_auto_switch">Switch by Network</string>
+  <string name="network_auto_switch_summary">Connect when mobile data takes over, disconnect when Wi-Fi does</string>
   <string name="udp_dns">UDP Forwarding</string>
   <string name="udp_dns_summary">Forward UDP packets to remote</string>
   <string name="dns">DNS</string>

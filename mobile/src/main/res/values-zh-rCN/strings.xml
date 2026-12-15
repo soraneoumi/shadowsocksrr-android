@@ -28,6 +28,8 @@
   <string name="bypass_apps">绕行模式</string>
   <string name="auto_connect">自动连接</string>
   <string name="auto_connect_summary">随系统启动后台服务</string>
+  <string name="network_auto_switch">按网络自动开关</string>
+  <string name="network_auto_switch_summary">切换到移动数据时连接，切换到 Wi-Fi 时断开</string>
   <string name="quick_switch">切换</string>
 
   <string name="profiles">配置文件</string>

@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,6 +40,19 @@ class AppSettingsStoreTest {
         store.setVpnMtu(2000)
         assertEquals(9000, store.state.value.vpnMtu)
         assertEquals(9000, store.readVpnMtuBlocking())
+    }
+
+    @Test
+    fun persistsNetworkAutoSwitch() = runBlocking {
+        val application = ApplicationProvider.getApplicationContext<Application>()
+        val fileName = "app_settings_network_auto_switch.preferences_pb"
+        val store = AppSettingsStore(application, fileName)
+        delay(200)
+
+        assertFalse(store.state.value.networkAutoSwitch)
+        store.setNetworkAutoSwitch(true)
+        assertTrue(store.state.value.networkAutoSwitch)
+        assertTrue(store.readNetworkAutoSwitchBlocking())
     }
 
 }

@@ -11,7 +11,9 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -49,6 +51,9 @@ class ShadowsocksVpnService : VpnService() {
         private const val PRIVATE_VLAN6_PREFIX_LENGTH = 126
         private const val TRAFFIC_UPDATE_INTERVAL_MILLIS = 1_000L
         private const val NETWORK_CHANGE_NOTIFY_DEBOUNCE_MILLIS = 300L
+
+        // Outlasts the 30-second linger period of AOSP; see onUnderlyingCapabilities.
+        private const val MOBILE_DATA_WATCH_MILLIS = 35_000L
         private const val TAG = "ShadowsocksVpnService"
         private val publishedState = AtomicReference(TunnelState())
 
@@ -130,10 +135,25 @@ class ShadowsocksVpnService : VpnService() {
         .build()
     @Volatile
     private var underlyingNetwork: Network? = null
+
+    // Whether the default network was Wi-Fi at its last report, or null before
+    // the first report after the listener starts.
+    @Volatile
+    private var underlyingOnWifi: Boolean? = null
+
+    // True while the service outlives an automatic stop; see onUnderlyingCapabilities.
+    @Volatile
+    private var watchingForMobileData = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val endMobileDataWatch = Runnable { finishMobileDataWatch() }
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
             useUnderlyingNetwork(network)
             scheduleNetworkChangedNotification("available")
+        }
+
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            onUnderlyingCapabilities(networkCapabilities)
         }
 
         override fun onLost(network: Network) {
@@ -160,24 +180,25 @@ class ShadowsocksVpnService : VpnService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> startRuntime()
-            ACTION_STOP -> stopRuntime(stopSelf = true)
+            ACTION_STOP -> stopRuntime(AfterStop.StopService)
             else -> stopSelf(startId)
         }
         return START_NOT_STICKY
     }
 
     override fun onRevoke() {
-        stopRuntime(stopSelf = true)
+        stopRuntime(AfterStop.StopService)
     }
 
     override fun onDestroy() {
-        stopRuntime(stopSelf = false, async = false)
+        stopRuntime(AfterStop.LeaveForeground, async = false)
         scope.cancel()
         super.onDestroy()
     }
 
     private fun startRuntime() {
         if (runtimeStartInProgress || engine != null) return
+        cancelMobileDataWatch()
         val generation = runtimeGeneration.incrementAndGet()
         runtimeStartInProgress = true
         preserveErrorStateOnStop = false
@@ -255,7 +276,19 @@ class ShadowsocksVpnService : VpnService() {
         }
     }
 
-    private fun stopRuntime(stopSelf: Boolean, async: Boolean = true) {
+    /** What the service does once the runtime it stops is cleaned up. */
+    private enum class AfterStop {
+        StopService,
+
+        /** Leaves the foreground only, for a service that is already being destroyed. */
+        LeaveForeground,
+
+        /** Stays in the foreground with the network listener; see onUnderlyingCapabilities. */
+        WatchForMobileData,
+    }
+
+    private fun stopRuntime(afterStop: AfterStop, async: Boolean = true) {
+        cancelMobileDataWatch()
         val generation = runtimeGeneration.incrementAndGet()
         runtimeStartInProgress = false
         stopTrafficUpdates()
@@ -309,8 +342,21 @@ class ShadowsocksVpnService : VpnService() {
                     )
                 }
                 preserveErrorStateOnStop = false
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                if (stopSelf) stopSelf()
+                when (afterStop) {
+                    // On the main thread, where startRuntime() runs: a start
+                    // that got in first has moved the generation on, and a
+                    // later one cancels the watch.
+                    AfterStop.WatchForMobileData -> mainHandler.post {
+                        if (runtimeGeneration.get() == generation) startMobileDataWatch()
+                    }
+                    AfterStop.StopService,
+                    AfterStop.LeaveForeground,
+                    -> {
+                        stopNetworkChangeListener()
+                        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+                        if (afterStop == AfterStop.StopService) stopSelf()
+                    }
+                }
             }
         }
         if (async) {
@@ -368,7 +414,6 @@ class ShadowsocksVpnService : VpnService() {
     }
 
     private fun closeVpnStack() {
-        stopNetworkChangeListener()
         runCatching { vpnInterface?.close() }
         vpnInterface = null
     }
@@ -380,10 +425,28 @@ class ShadowsocksVpnService : VpnService() {
         )
     }
 
+    /**
+     * Follows the system default among non-VPN networks, which is the network
+     * that the protected sockets use. From Android 9 the default network
+     * callback of an app inside the VPN reports the VPN itself, so Android 9
+     * to 11 file a request instead (which needs CHANGE_NETWORK_STATE): the
+     * single best network, which is the default, satisfies it. Android 12
+     * added a callback for exactly that best network.
+     */
     private fun startNetworkChangeListener() {
         if (networkCallbackRegistered) return
         runCatching {
-            connectivityManager.registerNetworkCallback(underlyingNetworkRequest, networkCallback)
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                    connectivityManager.registerBestMatchingNetworkCallback(
+                        underlyingNetworkRequest,
+                        networkCallback,
+                        mainHandler,
+                    )
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ->
+                    connectivityManager.requestNetwork(underlyingNetworkRequest, networkCallback, mainHandler)
+                else -> connectivityManager.registerDefaultNetworkCallback(networkCallback, mainHandler)
+            }
             networkCallbackRegistered = true
         }.onFailure { error ->
             Log.w(TAG, "Failed to register network change callback", error)
@@ -393,6 +456,7 @@ class ShadowsocksVpnService : VpnService() {
     private fun stopNetworkChangeListener() {
         networkEventSequence.incrementAndGet()
         underlyingNetwork = null
+        underlyingOnWifi = null
         if (!networkCallbackRegistered) return
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         networkCallbackRegistered = false
@@ -404,11 +468,9 @@ class ShadowsocksVpnService : VpnService() {
      * transport or metered state -- a "wifi only" download, say -- cannot see
      * what is underneath it.
      *
-     * The request behind this callback excludes VPNs, and the system moves
-     * its default onto a network as that network comes up, so the newest
-     * available one is what the protected sockets are about to use. Null
-     * restores the system default, which is what the framework assumes when
-     * this is never called at all.
+     * The callback follows the system default among non-VPN networks, which
+     * is what the protected sockets use. Null restores the system default,
+     * which is what the framework assumes when this is never called at all.
      */
     private fun useUnderlyingNetwork(network: Network?) {
         underlyingNetwork = network
@@ -416,6 +478,63 @@ class ShadowsocksVpnService : VpnService() {
             .onFailure { error ->
                 Log.d(TAG, "Failed to declare the underlying network", error)
             }
+    }
+
+    /**
+     * The stop side of [NetworkAutoSwitch]: stops the tunnel at once when the
+     * default network moves from another network onto Wi-Fi. Only a move
+     * counts, so a tunnel that the user starts on Wi-Fi stays up, just as a
+     * tunnel that the user stops on mobile data stays down until the next
+     * move. A spell with no network in between does not reset the last known
+     * transport.
+     *
+     * After that stop the service stays in the foreground for
+     * [MOBILE_DATA_WATCH_MILLIS] and keeps this listener, and restarts the
+     * tunnel if mobile data takes the default back. The start trigger cannot
+     * cover that period: mobile data that has just lost the default keeps its
+     * foreground capability while the system lingers it (30 seconds in AOSP),
+     * so a Wi-Fi drop then does not make it newly match. Listening without a
+     * foreground service would not hold either: Android 14 and later freeze
+     * cached processes after a few seconds.
+     */
+    private fun onUnderlyingCapabilities(capabilities: NetworkCapabilities) {
+        val onWifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+        val previous = underlyingOnWifi
+        underlyingOnWifi = onWifi
+        when {
+            // startRuntime() ends the watch; until then, repeated reports hit
+            // the tunnel controller, which ignores a start while one runs.
+            watchingForMobileData && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ->
+                scope.launch {
+                    if (!AppServices.appSettingsStore.readNetworkAutoSwitch()) return@launch
+                    AppServices.tunnelController.startPreparedTunnel(this@ShadowsocksVpnService)
+                }
+            previous == false && onWifi -> scope.launch {
+                if (!AppServices.appSettingsStore.readNetworkAutoSwitch()) return@launch
+                // The listener outlives a user stop until its cleanup ends;
+                // that stop must not turn into a watch.
+                if (engine == null && !runtimeStartInProgress) return@launch
+                stopRuntime(AfterStop.WatchForMobileData)
+            }
+        }
+    }
+
+    private fun startMobileDataWatch() {
+        watchingForMobileData = true
+        startForegroundCompat(TunnelState())
+        mainHandler.postDelayed(endMobileDataWatch, MOBILE_DATA_WATCH_MILLIS)
+    }
+
+    private fun finishMobileDataWatch() {
+        watchingForMobileData = false
+        stopNetworkChangeListener()
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun cancelMobileDataWatch() {
+        watchingForMobileData = false
+        mainHandler.removeCallbacks(endMobileDataWatch)
     }
 
     private fun scheduleNetworkChangedNotification(reason: String) {
@@ -578,7 +697,7 @@ class ShadowsocksVpnService : VpnService() {
                 localPort = profile.localPort,
             ),
         )
-        stopRuntime(stopSelf = true)
+        stopRuntime(AfterStop.StopService)
     }
 
     private fun publishTunnelState(state: TunnelState) {

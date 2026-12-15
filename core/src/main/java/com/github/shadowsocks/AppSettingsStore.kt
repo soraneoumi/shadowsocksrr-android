@@ -21,6 +21,7 @@ import kotlinx.coroutines.runBlocking
 
 data class AppSettings(
     val autoConnect: Boolean = false,
+    val networkAutoSwitch: Boolean = false,
     val vpnMtu: Int = AppSettingsStore.DEFAULT_VPN_MTU,
     val chinaIpv4RouteUrl: String = "",
     val chinaIpv6RouteUrl: String = "",
@@ -43,6 +44,7 @@ class AppSettingsStore(
         produceFile = { application.filesDir.resolve(preferencesFileName) },
     )
     private val autoConnectKey = booleanPreferencesKey("auto_connect")
+    private val networkAutoSwitchKey = booleanPreferencesKey("network_auto_switch")
     private val vpnMtuKey = intPreferencesKey("vpn_mtu")
     private val chinaIpv4RouteUrlKey = stringPreferencesKey("china_ipv4_route_url")
     private val chinaIpv6RouteUrlKey = stringPreferencesKey("china_ipv6_route_url")
@@ -59,6 +61,7 @@ class AppSettingsStore(
             val loaded = importLegacyIfNeeded(
                 AppSettings(
                     autoConnect = prefs[autoConnectKey] ?: false,
+                    networkAutoSwitch = prefs[networkAutoSwitchKey] ?: false,
                     vpnMtu = normalizeVpnMtu(prefs[vpnMtuKey]),
                     chinaIpv4RouteUrl = prefs[chinaIpv4RouteUrlKey].orEmpty(),
                     chinaIpv6RouteUrl = prefs[chinaIpv6RouteUrlKey].orEmpty(),
@@ -81,6 +84,19 @@ class AppSettingsStore(
         return runBlocking(Dispatchers.IO) {
             store.data.first()[autoConnectKey] ?: readLegacyAutoConnect() ?: false
         }
+    }
+
+    suspend fun setNetworkAutoSwitch(enabled: Boolean) {
+        stateFlow.update { it.copy(networkAutoSwitch = enabled) }
+        store.edit { prefs -> prefs[networkAutoSwitchKey] = enabled }
+    }
+
+    suspend fun readNetworkAutoSwitch(): Boolean {
+        return store.data.first()[networkAutoSwitchKey] ?: false
+    }
+
+    fun readNetworkAutoSwitchBlocking(): Boolean {
+        return runBlocking(Dispatchers.IO) { readNetworkAutoSwitch() }
     }
 
     fun setVpnMtu(mtu: Int) {

@@ -71,6 +71,28 @@ class ManifestSecurityTest {
     }
 
     @Test
+    fun networkAutoSwitchReceiverIsDeclaredButNotExported() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val info = context.packageManager.getReceiverInfo(
+            ComponentName(context, NetworkAutoSwitchReceiver::class.java),
+            0,
+        )
+
+        assertFalse(info.exported)
+    }
+
+    @Test
+    fun changeNetworkStatePermissionIsRequestedForUnderlyingNetworkRequest() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val packageInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            PackageManager.GET_PERMISSIONS,
+        )
+
+        assertTrue(packageInfo.requestedPermissions.orEmpty().contains(Manifest.permission.CHANGE_NETWORK_STATE))
+    }
+
+    @Test
     fun packageVisibilityAndBackupPolicyAreExplicit() {
         val context = ApplicationProvider.getApplicationContext<android.content.Context>()
         val packageInfo = context.packageManager.getPackageInfo(

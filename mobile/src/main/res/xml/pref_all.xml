@@ -151,6 +151,11 @@
             android:persistent="false"
             android:summary="@string/auto_connect_summary"
             android:title="@string/auto_connect"/>
+        <SwitchPreferenceCompat
+            android:key="isNetworkAutoSwitch"
+            android:persistent="false"
+            android:summary="@string/network_auto_switch_summary"
+            android:title="@string/network_auto_switch"/>
         <Preference
             android:enabled="false"
             android:key="frontproxy"

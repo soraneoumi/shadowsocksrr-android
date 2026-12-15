@@ -120,6 +120,7 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
 
     private fun bindAppSettings(settings: AppSettings) {
         findPreference<SwitchPreferenceCompat>("isAutoConnect")?.isChecked = settings.autoConnect
+        findPreference<SwitchPreferenceCompat>("isNetworkAutoSwitch")?.isChecked = settings.networkAutoSwitch
         findPreference<DropDownPreference>("vpn_mtu")?.apply {
             val value = settings.vpnMtu.toString()
             this.value = value
@@ -301,6 +302,16 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
         findPreference<SwitchPreferenceCompat>("isAutoConnect")?.setOnPreferenceChangeListener { _, newValue ->
             AppServices.appSettingsStore.setAutoConnect(newValue as Boolean)
             true
+        }
+        findPreference<SwitchPreferenceCompat>("isNetworkAutoSwitch")?.let { preference ->
+            if (NetworkAutoSwitch.isSupported) {
+                preference.setOnPreferenceChangeListener { _, newValue ->
+                    NetworkAutoSwitch.setEnabled(requireContext(), newValue as Boolean)
+                    true
+                }
+            } else {
+                preference.isVisible = false
+            }
         }
         findPreference<DropDownPreference>("vpn_mtu")?.setOnPreferenceChangeListener { preference, newValue ->
             val value = newValue?.toString()?.toIntOrNull() ?: AppSettingsStore.DEFAULT_VPN_MTU

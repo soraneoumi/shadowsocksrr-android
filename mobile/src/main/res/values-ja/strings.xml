@@ -41,6 +41,8 @@
   <string name="bypass_apps">バイパスモード</string>
   <string name="auto_connect">自動接続</string>
   <string name="auto_connect_summary">システム起動時にサービスを開始</string>
+  <string name="network_auto_switch">ネットワークで自動切替</string>
+  <string name="network_auto_switch_summary">モバイルデータに切り替わると接続し、Wi-Fi に切り替わると切断</string>
   <string name="udp_dns">UDP 転送</string>
   <string name="udp_dns_summary">UDP パケットをリモートへ転送</string>
   <string name="dns">DNS</string>

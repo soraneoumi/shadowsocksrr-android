@@ -27,7 +27,7 @@
   <string-array name="route_entry">
     <item>すべて</item>
     <item>LAN を迂回</item>
-    <item>中国を迂回</item>
+    <item>LAN と中国を迂回</item>
     <item>Proxy GFWList</item>
     <item>カスタム ACL ファイル</item>
   </string-array>

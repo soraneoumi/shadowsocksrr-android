@@ -27,7 +27,7 @@
   <string-array name="route_entry">
     <item>Все</item>
     <item>Обход LAN</item>
-    <item>Обход Китая</item>
+    <item>Обход LAN и Китая</item>
     <item>Proxy GFWList</item>
     <item>Пользовательский ACL файл</item>
   </string-array>

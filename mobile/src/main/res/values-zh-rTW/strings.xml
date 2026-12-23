@@ -28,7 +28,7 @@
   <string-array name="route_entry">
     <item>全部</item>
     <item>略過區域網路</item>
-    <item>略過中國大陸</item>
+    <item>略過區域網路和大陸</item>
     <item>代理 GFWList</item>
     <item>自訂 ACL 檔案</item>
   </string-array>

@@ -77,7 +77,7 @@
   <string-array name="route_entry">
     <item>全局</item>
     <item>绕过局域网地址</item>
-    <item>绕过中国大陆地址</item>
+    <item>绕过局域网和大陆</item>
     <item>代理 GFWList</item>
     <item>自定义 ACL 文件</item>
   </string-array>

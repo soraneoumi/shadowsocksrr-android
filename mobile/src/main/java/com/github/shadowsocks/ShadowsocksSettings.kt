@@ -126,6 +126,10 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             this.value = value
             summary = value
         }
+        findPreference<SummaryEditTextPreference>("proxied_lan_addresses")?.apply {
+            fallbackText = getString(R.string.proxied_lan_addresses_example)
+            text = settings.proxiedLanAddresses
+        }
         findPreference<SummaryEditTextPreference>("acl_file_url")?.apply {
             text = settings.customAclUrl
         }
@@ -320,6 +324,15 @@ class ShadowsocksSettings : PreferenceFragmentCompat() {
             (preference as DropDownPreference).value = normalized
             preference.summary = normalized
             true
+        }
+        findPreference<SummaryEditTextPreference>("proxied_lan_addresses")?.setOnPreferenceChangeListener { _, newValue ->
+            try {
+                AppServices.appSettingsStore.setProxiedLanAddresses(newValue?.toString().orEmpty())
+                true
+            } catch (_: IllegalArgumentException) {
+                Toast.makeText(requireContext(), R.string.proxied_lan_addresses_invalid, Toast.LENGTH_LONG).show()
+                false
+            }
         }
         findPreference<SummaryEditTextPreference>("acl_file_url")?.setOnPreferenceChangeListener {
             preference,

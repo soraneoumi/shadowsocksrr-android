@@ -27,6 +27,7 @@ data class AppSettings(
     val chinaIpv6RouteUrl: String = "",
     val gfwListUrl: String = "",
     val customAclUrl: String = "",
+    val proxiedLanAddresses: String = "",
 )
 
 class AppSettingsStore(
@@ -50,27 +51,37 @@ class AppSettingsStore(
     private val chinaIpv6RouteUrlKey = stringPreferencesKey("china_ipv6_route_url")
     private val gfwListUrlKey = stringPreferencesKey("gfwlist_url")
     private val customAclUrlKey = stringPreferencesKey("custom_acl_url")
+    private val proxiedLanAddressesKey = stringPreferencesKey("proxied_lan_addresses")
     @Volatile
     private var pendingVpnMtu: Int? = null
     private val stateFlow = MutableStateFlow(AppSettings())
     val state: StateFlow<AppSettings> = stateFlow.asStateFlow()
 
-    init {
-        scope.launch {
-            val prefs = store.data.first()
-            val loaded = importLegacyIfNeeded(
-                AppSettings(
-                    autoConnect = prefs[autoConnectKey] ?: false,
-                    networkAutoSwitch = prefs[networkAutoSwitchKey] ?: false,
-                    vpnMtu = normalizeVpnMtu(prefs[vpnMtuKey]),
-                    chinaIpv4RouteUrl = prefs[chinaIpv4RouteUrlKey].orEmpty(),
-                    chinaIpv6RouteUrl = prefs[chinaIpv6RouteUrlKey].orEmpty(),
-                    gfwListUrl = prefs[gfwListUrlKey].orEmpty(),
-                    customAclUrl = prefs[customAclUrlKey].orEmpty(),
-                ),
-            )
-            stateFlow.update { pendingVpnMtu?.let { mtu -> loaded.copy(vpnMtu = mtu) } ?: loaded }
-        }
+    private val initialLoad = scope.launch {
+        val prefs = store.data.first()
+        val loaded = importLegacyIfNeeded(
+            AppSettings(
+                autoConnect = prefs[autoConnectKey] ?: false,
+                networkAutoSwitch = prefs[networkAutoSwitchKey] ?: false,
+                vpnMtu = normalizeVpnMtu(prefs[vpnMtuKey]),
+                chinaIpv4RouteUrl = prefs[chinaIpv4RouteUrlKey].orEmpty(),
+                chinaIpv6RouteUrl = prefs[chinaIpv6RouteUrlKey].orEmpty(),
+                gfwListUrl = prefs[gfwListUrlKey].orEmpty(),
+                customAclUrl = prefs[customAclUrlKey].orEmpty(),
+                proxiedLanAddresses = prefs[proxiedLanAddressesKey].orEmpty(),
+            ),
+        )
+        stateFlow.update { pendingVpnMtu?.let { mtu -> loaded.copy(vpnMtu = mtu) } ?: loaded }
+    }
+
+    /**
+     * The settings once they have been read from disk. [state] still holds the
+     * defaults when the system starts the process to bring the tunnel up, so
+     * whatever configures the tunnel must read them here.
+     */
+    suspend fun loadedState(): AppSettings {
+        initialLoad.join()
+        return state.value
     }
 
     fun setAutoConnect(enabled: Boolean) {
@@ -108,13 +119,6 @@ class AppSettingsStore(
         }
     }
 
-    fun readVpnMtuBlocking(): Int {
-        pendingVpnMtu?.let { return it }
-        return runBlocking(Dispatchers.IO) {
-            normalizeVpnMtu(store.data.first()[vpnMtuKey])
-        }
-    }
-
     fun setChinaIpv4RouteUrl(url: String) {
         val value = url.trim()
         stateFlow.value = stateFlow.value.copy(chinaIpv4RouteUrl = value)
@@ -144,6 +148,16 @@ class AppSettingsStore(
         stateFlow.value = stateFlow.value.copy(customAclUrl = value)
         scope.launch {
             store.edit { prefs -> prefs[customAclUrlKey] = value }
+        }
+    }
+
+    /** @throws IllegalArgumentException if [addresses] is not a list that [ProxiedLan.parse] accepts. */
+    fun setProxiedLanAddresses(addresses: String) {
+        val value = addresses.trim()
+        ProxiedLan.parse(value)
+        stateFlow.value = stateFlow.value.copy(proxiedLanAddresses = value)
+        scope.launch {
+            store.edit { prefs -> prefs[proxiedLanAddressesKey] = value }
         }
     }
 

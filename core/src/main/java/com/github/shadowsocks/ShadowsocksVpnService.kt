@@ -79,6 +79,7 @@ class ShadowsocksVpnService : VpnService() {
             routeMode: RouteMode,
             ipv6: Boolean,
             publicIpv4Routes: List<String>,
+            proxiedLan: List<Ipv4Cidr> = emptyList(),
         ): List<VpnRouteSpec> {
             val routes = mutableListOf<VpnRouteSpec>()
             when (routeMode) {
@@ -89,17 +90,12 @@ class ShadowsocksVpnService : VpnService() {
                     if (ipv6) routes += VpnRouteSpec("::", 0)
                 }
                 RouteMode.BYPASS_PRIVATE,
+                RouteMode.BYPASS_CN,
                 RouteMode.PROXY_GFW,
                 -> {
                     publicIpv4Routes.mapNotNull(::parseRouteSpec).forEach(routes::add)
+                    proxiedLan.map(Ipv4Cidr::toCidrString).mapNotNull(::parseRouteSpec).forEach(routes::add)
                     if (ipv6) routes += VpnRouteSpec("2000::", 3)
-                }
-                RouteMode.BYPASS_CN,
-                -> {
-                    publicIpv4Routes.mapNotNull(::parseRouteSpec).forEach(routes::add)
-                    if (ipv6) {
-                        routes += VpnRouteSpec("2000::", 3)
-                    }
                 }
             }
             return routes
@@ -557,8 +553,7 @@ class ShadowsocksVpnService : VpnService() {
 
     private suspend fun establishVpn(profile: ProfileEntity, generation: Int, runtimeEngine: RustLocalProxyEngine) {
         try {
-            val vpnMtu = AppServices.appSettingsStore.readVpnMtuBlocking()
-            val tun = buildTunnel(profile, vpnMtu)
+            val tun = buildTunnel(profile, AppServices.appSettingsStore.loadedState())
             vpnInterface = tun
             runtimeEngine.attachTunFd(tun.fileDescriptor).getOrThrow()
             // ssrr-local carries the whole tunnel, and the VPN interface stays
@@ -579,10 +574,10 @@ class ShadowsocksVpnService : VpnService() {
         }
     }
 
-    private fun buildTunnel(profile: ProfileEntity, vpnMtu: Int): ParcelFileDescriptor {
+    private fun buildTunnel(profile: ProfileEntity, settings: AppSettings): ParcelFileDescriptor {
         val builder = Builder()
             .setSession(profile.name.ifBlank { "shadowsocks R" })
-            .setMtu(vpnMtu)
+            .setMtu(settings.vpnMtu)
             .addAddress(PRIVATE_VLAN4_CLIENT, PRIVATE_VLAN4_PREFIX_LENGTH)
 
         if (profile.ipv6) {
@@ -596,6 +591,7 @@ class ShadowsocksVpnService : VpnService() {
             routeMode = routeMode,
             ipv6 = profile.ipv6,
             publicIpv4Routes = loadVpnPublicIpv4Routes(),
+            proxiedLan = ProxiedLan.parse(settings.proxiedLanAddresses),
         ).forEach { route ->
             builder.addRoute(route.address, route.prefixLength)
         }

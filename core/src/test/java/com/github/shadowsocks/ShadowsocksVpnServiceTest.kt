@@ -194,6 +194,23 @@ class ShadowsocksVpnServiceTest {
     }
 
     @Test
+    fun vpnRouteSpecsAddProxiedLanAddressesWhereTheLanIsBypassed() {
+        fun routes(mode: RouteMode) = ShadowsocksVpnService.vpnRouteSpecs(
+            routeMode = mode,
+            ipv6 = false,
+            publicIpv4Routes = listOf("1.0.0.0/8"),
+            proxiedLan = ProxiedLan.parse("192.168.1.201"),
+        )
+
+        listOf(RouteMode.BYPASS_PRIVATE, RouteMode.BYPASS_CN, RouteMode.PROXY_GFW).forEach { mode ->
+            assertEquals(listOf(VpnRouteSpec("1.0.0.0", 8), VpnRouteSpec("192.168.1.201", 32)), routes(mode))
+        }
+        listOf(RouteMode.ALL_PROXY, RouteMode.CUSTOM).forEach { mode ->
+            assertEquals(listOf(VpnRouteSpec("0.0.0.0", 0)), routes(mode))
+        }
+    }
+
+    @Test
     fun vpnDnsEndpointUsesVirtualDnsForAllModes() {
         assertEquals(DnsEndpoint("172.19.0.2", 53), ShadowsocksVpnService.vpnDnsEndpoint())
     }

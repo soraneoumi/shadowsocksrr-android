@@ -41,6 +41,9 @@
     <item>Proxy GFWList</item>
     <item>Customize ACL File</item>
   </string-array>
+  <string name="proxied_lan_addresses">LAN Addresses via Proxy</string>
+  <string name="proxied_lan_addresses_example" translatable="false">192.168.1.233/32</string>
+  <string name="proxied_lan_addresses_invalid">Enter LAN IPv4 addresses or CIDRs, separated by commas.</string>
   <string name="acl_file">ACL File URL</string>
   <string name="acl_file_summary">HTTP(S) ACL file URL. Empty or failed downloads use proxy_all.</string>
   <string name="gfwlist_url">GFWList URL</string>

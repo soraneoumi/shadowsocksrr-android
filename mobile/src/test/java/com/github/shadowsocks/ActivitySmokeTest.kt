@@ -284,6 +284,21 @@ class ActivitySmokeTest {
     }
 
     @Test
+    fun settingsPersistsProxiedLanAddressesAndRefusesOthers() {
+        val activity = Robolectric.buildActivity(Shadowsocks::class.java).setup().get()
+        val settings = activity.supportFragmentManager.findFragmentById(R.id.settings_container) as ShadowsocksSettings
+
+        val addresses = settings.findPreference<SummaryEditTextPreference>("proxied_lan_addresses")
+
+        assertNotNull(addresses)
+        assertEquals(activity.getString(R.string.proxied_lan_addresses_example), addresses!!.summary)
+        assertTrue(addresses.callChangeListener("192.168.1.201"))
+        assertFalse(addresses.callChangeListener("8.8.8.8"))
+        assertEquals("192.168.1.201", AppServices.appSettingsStore.state.value.proxiedLanAddresses)
+        AppServices.appSettingsStore.setProxiedLanAddresses("")
+    }
+
+    @Test
     fun appManagerApplyAllCopiesPerAppSettingsToEveryProfile() {
         AppServices.profileRepository.addProfile(
             ProfileEntity(

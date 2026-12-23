@@ -90,6 +90,7 @@ internal object ChinaRouteData {
             routeMode = routeMode,
             sources = sources(settings),
             customUrl = settings.customAclUrl,
+            proxiedLan = ProxiedLan.parse(settings.proxiedLanAddresses),
         )
     }
 
@@ -99,16 +100,17 @@ internal object ChinaRouteData {
         routeMode: RouteMode,
         sources: ChinaRouteSources = sources(),
         customUrl: String? = null,
+        proxiedLan: List<Ipv4Cidr> = emptyList(),
     ): Boolean {
         return when (routeMode) {
             RouteMode.ALL_PROXY -> false.also { destination.delete() }
-            RouteMode.BYPASS_PRIVATE -> true.also { writeBypassPrivateAcl(destination) }
+            RouteMode.BYPASS_PRIVATE -> true.also { writeBypassPrivateAcl(destination, proxiedLan) }
             RouteMode.BYPASS_CN -> {
                 refreshIfStale(context, sources)
-                writeBypassCnAcl(context, destination, sources)
+                writeBypassCnAcl(context, destination, sources, proxiedLan)
                 true
             }
-            RouteMode.PROXY_GFW -> true.also { writeGfwListAcl(context, destination, sources) }
+            RouteMode.PROXY_GFW -> true.also { writeGfwListAcl(context, destination, sources, proxiedLan) }
             RouteMode.CUSTOM -> writeCustomAcl(context, destination, customUrl)
         }
     }
@@ -132,14 +134,14 @@ internal object ChinaRouteData {
         return true
     }
 
-    private fun writeBypassPrivateAcl(destination: File) {
+    private fun writeBypassPrivateAcl(destination: File, proxiedLan: List<Ipv4Cidr>) {
         writeAcl(
             destination,
             buildList {
                 add("[proxy_all]")
                 add("[bypass_list]")
                 addAll(PRIVATE_BYPASS_CIDRS)
-            },
+            }.withProxiedLan(proxiedLan),
         )
     }
 
@@ -147,6 +149,7 @@ internal object ChinaRouteData {
         context: Context,
         destination: File,
         sources: ChinaRouteSources = sources(),
+        proxiedLan: List<Ipv4Cidr> = emptyList(),
     ) {
         writeAcl(
             destination,
@@ -156,7 +159,7 @@ internal object ChinaRouteData {
                 addAll(PRIVATE_BYPASS_CIDRS)
                 addAll(loadChinaIpv4Routes(context, sources))
                 addAll(loadChinaIpv6Routes(context, sources))
-            },
+            }.withProxiedLan(proxiedLan),
         )
     }
 
@@ -164,6 +167,7 @@ internal object ChinaRouteData {
         context: Context,
         destination: File,
         sources: ChinaRouteSources = sources(),
+        proxiedLan: List<Ipv4Cidr> = emptyList(),
     ) {
         val rules = loadCachedOrRemoteText(
             context = context,
@@ -171,7 +175,7 @@ internal object ChinaRouteData {
             url = sources.gfwListUrl,
             fallbackAssetPaths = GFWLIST_ASSET_PATHS,
         )
-        writeAcl(destination, gfwListToAcl(rules))
+        writeAcl(destination, gfwListToAcl(rules).withProxiedLan(proxiedLan))
     }
 
     private fun refreshIfStale(
@@ -291,6 +295,16 @@ internal object ChinaRouteData {
                 ?.let { return it }
         }
         return emptyList()
+    }
+
+    /**
+     * This ACL with [proxiedLan] in a proxy list after the default in the first
+     * line. The core asks the proxy list before the bypass list, so the
+     * addresses win over the private ranges there.
+     */
+    private fun List<String>.withProxiedLan(proxiedLan: List<Ipv4Cidr>): List<String> {
+        if (proxiedLan.isEmpty()) return this
+        return take(1) + "[proxy_list]" + proxiedLan.map(Ipv4Cidr::toCidrString) + drop(1)
     }
 
     private fun writeAcl(file: File, rules: List<String>) {

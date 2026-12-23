@@ -117,4 +117,24 @@ class ChinaRouteDataTest {
         assertTrue(lines.contains("1.2.3.0/24"))
         assertTrue(lines.contains("240e::/20"))
     }
+
+    @Test
+    fun proxiedLanAddressesComeBeforeTheRulesOfEveryModeThatBypassesTheLan() {
+        val destination = File(application.noBackupFilesDir, "bypass-cn.acl")
+        File(application.noBackupFilesDir, "china.txt").writeText("1.2.3.0/24", Charsets.UTF_8)
+        File(application.noBackupFilesDir, "china6.txt").writeText("240e::/20", Charsets.UTF_8)
+        val settings = AppSettings(proxiedLanAddresses = "192.168.1.201,10.0.0.0/24")
+        mapOf(
+            RouteMode.BYPASS_PRIVATE to listOf("[proxy_all]", "[bypass_list]"),
+            RouteMode.BYPASS_CN to listOf("[proxy_all]", "[bypass_list]"),
+            RouteMode.PROXY_GFW to listOf("[bypass_all]", "[proxy_list]"),
+        ).forEach { (mode, sections) ->
+            ChinaRouteData.writeRouteAcl(application, destination, mode, settings)
+
+            assertEquals(
+                listOf(sections[0], "[proxy_list]", "192.168.1.201/32", "10.0.0.0/24", sections[1]),
+                destination.readLines(Charsets.UTF_8).take(5),
+            )
+        }
+    }
 }

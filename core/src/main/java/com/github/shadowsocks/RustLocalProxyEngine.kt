@@ -58,7 +58,7 @@ class RustLocalProxyEngine(
                 ?: error("ssrr-local executable was not found in nativeLibraryDir.")
             val workingDirectory = File(context.noBackupFilesDir, "ssrr-local").apply { mkdirs() }
             val routeMode = RouteMode.fromValue(profile.route)
-            val appSettings = AppServices.appSettingsStore.state.value
+            val appSettings = AppServices.appSettingsStore.loadedState()
             val routeAclFile = File(workingDirectory, "runtime.acl")
             val hasRouteAcl = ChinaRouteData.writeRouteAcl(
                 context = context,

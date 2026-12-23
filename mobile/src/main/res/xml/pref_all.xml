@@ -119,6 +119,10 @@
                 android:summary="@string/dns_summary"
                 android:title="@string/dns"/>
         <com.github.shadowsocks.preferences.SummaryEditTextPreference
+                android:key="proxied_lan_addresses"
+                android:persistent="false"
+                android:title="@string/proxied_lan_addresses"/>
+        <com.github.shadowsocks.preferences.SummaryEditTextPreference
                 android:key="acl_file_url"
                 android:persistent="false"
                 android:summary="@string/acl_file_summary"

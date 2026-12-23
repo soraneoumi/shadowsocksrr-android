@@ -32,6 +32,8 @@
     <item>代理 GFWList</item>
     <item>自訂 ACL 檔案</item>
   </string-array>
+  <string name="proxied_lan_addresses">走代理的內網位址</string>
+  <string name="proxied_lan_addresses_invalid">請輸入內網 IPv4 位址或網段，以半形逗號分隔。</string>
   <string name="acl_file">ACL 檔案網址</string>
   <string name="acl_file_summary">HTTP(S) ACL 檔案網址。留空或下載失敗時使用 proxy_all。</string>
   <string name="gfwlist_url">GFWList URL</string>

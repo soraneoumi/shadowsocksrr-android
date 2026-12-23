@@ -82,6 +82,8 @@
     <item>自定义 ACL 文件</item>
   </string-array>
 
+  <string name="proxied_lan_addresses">走代理的内网地址</string>
+  <string name="proxied_lan_addresses_invalid">请输入内网 IPv4 地址或网段，用英文逗号隔开。</string>
   <string name="acl_file">ACL 文件 URL</string>
   <string name="acl_file_summary">HTTP(S) ACL 文件地址。留空或下载失败时使用 proxy_all。</string>
   <string name="gfwlist_url">GFWList URL</string>

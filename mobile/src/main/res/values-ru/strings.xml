@@ -31,6 +31,8 @@
     <item>Proxy GFWList</item>
     <item>Пользовательский ACL файл</item>
   </string-array>
+  <string name="proxied_lan_addresses">Адреса LAN через прокси</string>
+  <string name="proxied_lan_addresses_invalid">Введите IPv4-адреса или CIDR локальной сети через запятую.</string>
   <string name="acl_file">ACL File URL</string>
   <string name="acl_file_summary">HTTP(S) URL файла ACL. Пустое значение или сбой загрузки используют proxy_all.</string>
   <string name="gfwlist_url">GFWList URL</string>

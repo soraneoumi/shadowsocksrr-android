@@ -31,6 +31,8 @@
     <item>Proxy GFWList</item>
     <item>カスタム ACL ファイル</item>
   </string-array>
+  <string name="proxied_lan_addresses">プロキシ経由の LAN アドレス</string>
+  <string name="proxied_lan_addresses_invalid">LAN の IPv4 アドレスまたは CIDR をカンマ区切りで入力してください。</string>
   <string name="acl_file">ACL ファイル URL</string>
   <string name="acl_file_summary">HTTP(S) ACL ファイル URL。空またはダウンロード失敗時は proxy_all を使用します。</string>
   <string name="gfwlist_url">GFWList URL</string>

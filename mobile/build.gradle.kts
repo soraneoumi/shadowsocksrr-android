@@ -15,7 +15,7 @@ val releaseSigningProperties = Properties().apply {
         releaseSigningPropertiesFile.inputStream().use { load(it) }
     }
 }
-val appVersionName = "4.2.9"
+val appVersionName = "4.2.10"
 val releaseAbiFilters = listOf("arm64-v8a")
 val releaseApkBaseName = "shadowsocksrr-android"
 
@@ -31,7 +31,9 @@ android {
         applicationId = "in.zhaoj.shadowsocksrr"
         minSdk = 26
         targetSdk = 36
-        versionCode = 429
+        // major * 1000 + minor * 100 + patch. Android installs an update only over a lower
+        // code, so the code has to grow with every release: 4.3.0 is 4300, not 430.
+        versionCode = 4210
         versionName = appVersionName
         ndk {
             abiFilters += releaseAbiFilters
